@@ -1,0 +1,886 @@
+
+/* =========================================
+   LUMI BEAUTY - ADMIN DASHBOARD
+   GIAO DIỆN QUẢN TRỊ DÙNG CHUNG
+========================================= */
+
+/* 1. BIẾN MÀU SẮC */
+
+:root {
+    --lb-primary: #b85d82;
+    --lb-primary-dark: #963e65;
+    --lb-primary-light: #fceaf1;
+
+    --lb-secondary: #f8dce7;
+    --lb-background: #fff8fb;
+    --lb-white: #ffffff;
+
+    --lb-text: #38232d;
+    --lb-muted: #8b7580;
+
+    --lb-border: #f0dce5;
+
+    --lb-success: #27966b;
+    --lb-success-bg: #e5f7ef;
+
+    --lb-warning: #d18b24;
+    --lb-warning-bg: #fff4df;
+
+    --lb-danger: #d84d68;
+    --lb-danger-bg: #fde9ed;
+
+    --lb-sidebar-width: 260px;
+
+    --lb-shadow:
+        0 8px 25px rgba(130, 63, 91, 0.07);
+
+    --lb-radius: 16px;
+}
+
+
+/* =========================================
+   2. RESET VÀ CẤU HÌNH CHUNG
+========================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+
+    font-family:
+        "Segoe UI",
+        Arial,
+        sans-serif;
+
+    background: var(--lb-background);
+
+    color: var(--lb-text);
+
+    font-size: 14px;
+}
+
+a {
+    text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+}
+
+
+/* =========================================
+   3. KHU VỰC CHÍNH
+========================================= */
+
+.lb-main {
+    min-height: 100vh;
+
+    margin-left: var(--lb-sidebar-width);
+
+    padding: 28px 32px;
+
+    transition: all 0.3s ease;
+}
+
+.lb-content {
+    width: 100%;
+    max-width: 1600px;
+
+    margin: 0 auto;
+}
+
+
+/* =========================================
+   4. SIDEBAR
+========================================= */
+
+.lb-sidebar {
+    position: fixed;
+
+    top: 0;
+    left: 0;
+    bottom: 0;
+
+    width: var(--lb-sidebar-width);
+
+    background: var(--lb-white);
+
+    border-right: 1px solid var(--lb-border);
+
+    padding: 22px 16px;
+
+    z-index: 1000;
+
+    overflow-y: auto;
+
+    display: flex;
+    flex-direction: column;
+}
+
+.lb-brand {
+    display: flex;
+    align-items: center;
+
+    gap: 12px;
+
+    padding: 4px 10px 25px;
+
+    border-bottom: 1px solid var(--lb-border);
+
+    margin-bottom: 22px;
+}
+
+.lb-brand-logo {
+    width: 45px;
+    height: 45px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 14px;
+
+    color: white;
+
+    background:
+        linear-gradient(
+            135deg,
+            #d88eaa,
+            #963e65
+        );
+
+    font-size: 22px;
+}
+
+.lb-brand-name {
+    font-size: 20px;
+
+    font-weight: 800;
+
+    letter-spacing: 1px;
+
+    color: var(--lb-primary-dark);
+}
+
+.lb-brand-sub {
+    font-size: 10px;
+
+    color: var(--lb-muted);
+
+    letter-spacing: 2px;
+
+    margin-top: 2px;
+}
+
+
+/* Nhóm menu */
+
+.lb-menu-label {
+    font-size: 10px;
+
+    font-weight: 700;
+
+    color: #ad98a1;
+
+    letter-spacing: 1.4px;
+
+    padding: 12px 12px 8px;
+}
+
+
+/* Liên kết menu */
+
+.lb-menu {
+    display: flex;
+    flex-direction: column;
+
+    gap: 5px;
+}
+
+.lb-menu a {
+    display: flex;
+    align-items: center;
+
+    gap: 12px;
+
+    padding: 12px 14px;
+
+    color: #725d67;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    border-radius: 11px;
+
+    transition: all 0.2s ease;
+}
+
+.lb-menu a i {
+    font-size: 17px;
+
+    width: 20px;
+
+    text-align: center;
+}
+
+.lb-menu a:hover {
+    color: var(--lb-primary-dark);
+
+    background: var(--lb-primary-light);
+
+    transform: translateX(3px);
+}
+
+.lb-menu a.active {
+    color: white;
+
+    background:
+        linear-gradient(
+            135deg,
+            #c87998,
+            #963e65
+        );
+
+    box-shadow:
+        0 5px 14px rgba(184, 93, 130, 0.22);
+}
+
+
+/* Khu vực cuối sidebar */
+
+.lb-sidebar-bottom {
+    margin-top: auto;
+
+    padding-top: 20px;
+
+    border-top: 1px solid var(--lb-border);
+}
+
+.lb-sidebar-bottom a {
+    display: flex;
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 12px;
+
+    color: var(--lb-danger);
+
+    font-weight: 600;
+
+    border-radius: 10px;
+}
+
+.lb-sidebar-bottom a:hover {
+    background: var(--lb-danger-bg);
+}
+
+
+/* =========================================
+   5. HEADER
+========================================= */
+
+.lb-topbar {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 15px;
+
+    margin-bottom: 30px;
+
+    padding: 15px 20px;
+
+    background: var(--lb-white);
+
+    border: 1px solid var(--lb-border);
+
+    border-radius: var(--lb-radius);
+
+    box-shadow: var(--lb-shadow);
+}
+
+.lb-topbar-left {
+    display: flex;
+    align-items: center;
+
+    gap: 12px;
+}
+
+.lb-topbar-title {
+    font-size: 17px;
+
+    font-weight: 700;
+
+    color: var(--lb-text);
+}
+
+.lb-topbar-right {
+    display: flex;
+    align-items: center;
+
+    gap: 15px;
+}
+
+.lb-user-info {
+    display: flex;
+    align-items: center;
+
+    gap: 10px;
+}
+
+.lb-user-avatar {
+    width: 38px;
+    height: 38px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background: var(--lb-primary-light);
+
+    color: var(--lb-primary-dark);
+
+    font-size: 17px;
+}
+
+.lb-user-name {
+    font-size: 13px;
+
+    font-weight: 700;
+}
+
+.lb-user-role {
+    font-size: 11px;
+
+    color: var(--lb-muted);
+}
+
+
+/* =========================================
+   6. TIÊU ĐỀ TRANG
+========================================= */
+
+.lb-heading {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    flex-wrap: wrap;
+
+    gap: 15px;
+
+    margin-bottom: 25px;
+}
+
+.lb-heading h1 {
+    font-size: 25px;
+
+    font-weight: 800;
+
+    color: var(--lb-text);
+
+    margin: 0 0 7px;
+}
+
+.lb-heading p {
+    margin: 0;
+
+    color: var(--lb-muted);
+
+    font-size: 13px;
+}
+
+
+/* =========================================
+   7. CARD
+========================================= */
+
+.lb-card {
+    background: var(--lb-white);
+
+    border: 1px solid var(--lb-border);
+
+    border-radius: var(--lb-radius);
+
+    box-shadow: var(--lb-shadow);
+
+    transition: all 0.25s ease;
+}
+
+.lb-card:hover {
+    box-shadow:
+        0 12px 30px rgba(130, 63, 91, 0.10);
+}
+
+
+/* =========================================
+   8. CARD THỐNG KÊ
+========================================= */
+
+.lb-stat {
+    position: relative;
+
+    padding: 22px;
+
+    overflow: hidden;
+
+    min-height: 155px;
+}
+
+.lb-stat::after {
+    content: "";
+
+    position: absolute;
+
+    width: 105px;
+    height: 105px;
+
+    right: -28px;
+    bottom: -35px;
+
+    border-radius: 50%;
+
+    background: var(--lb-primary-light);
+
+    opacity: 0.7;
+}
+
+.lb-stat-icon {
+    width: 45px;
+    height: 45px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 13px;
+
+    background: var(--lb-primary-light);
+
+    color: var(--lb-primary-dark);
+
+    font-size: 21px;
+
+    margin-bottom: 15px;
+}
+
+.lb-stat-label {
+    color: var(--lb-muted);
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    margin-bottom: 7px;
+}
+
+.lb-stat-value {
+    font-size: 27px;
+
+    font-weight: 800;
+
+    color: var(--lb-text);
+}
+
+.lb-stat-note {
+    margin-top: 7px;
+
+    font-size: 11px;
+
+    color: var(--lb-muted);
+}
+
+
+/* =========================================
+   9. TIÊU ĐỀ KHU VỰC
+========================================= */
+
+.lb-section-title {
+    font-size: 17px;
+
+    font-weight: 800;
+
+    color: var(--lb-text);
+
+    margin: 0 0 6px;
+}
+
+.lb-section-sub {
+    color: var(--lb-muted);
+
+    font-size: 12px;
+}
+
+
+/* =========================================
+   10. BẢNG DỮ LIỆU
+========================================= */
+
+.lb-table-wrap {
+    width: 100%;
+
+    overflow-x: auto;
+}
+
+.lb-table {
+    width: 100%;
+
+    min-width: 650px;
+
+    margin-bottom: 0;
+
+    vertical-align: middle;
+}
+
+.lb-table thead th {
+    padding: 14px 13px;
+
+    background: #fff5f9;
+
+    color: #876675;
+
+    font-size: 11px;
+
+    font-weight: 800;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.4px;
+
+    border-bottom: 1px solid var(--lb-border);
+
+    white-space: nowrap;
+}
+
+.lb-table tbody td {
+    padding: 14px 13px;
+
+    font-size: 13px;
+
+    color: var(--lb-text);
+
+    border-bottom: 1px solid #f6eaf0;
+}
+
+.lb-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.lb-table tbody tr:hover {
+    background: #fffafd;
+}
+
+
+/* =========================================
+   11. BADGE TRẠNG THÁI
+========================================= */
+
+.lb-badge {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    padding: 6px 11px;
+
+    border-radius: 30px;
+
+    font-size: 11px;
+
+    font-weight: 700;
+
+    white-space: nowrap;
+
+    color: #806b75;
+
+    background: #f3edf0;
+}
+
+.lb-badge-success {
+    color: var(--lb-success);
+
+    background: var(--lb-success-bg);
+}
+
+.lb-badge-warning {
+    color: var(--lb-warning);
+
+    background: var(--lb-warning-bg);
+}
+
+.lb-badge-danger {
+    color: var(--lb-danger);
+
+    background: var(--lb-danger-bg);
+}
+
+
+/* =========================================
+   12. BUTTON
+========================================= */
+
+.lb-btn-primary {
+    color: white;
+
+    background:
+        linear-gradient(
+            135deg,
+            #c87998,
+            #963e65
+        );
+
+    border: none;
+
+    border-radius: 10px;
+
+    padding: 10px 18px;
+
+    font-size: 13px;
+
+    font-weight: 700;
+
+    transition: all 0.2s ease;
+}
+
+.lb-btn-primary:hover {
+    color: white;
+
+    background: var(--lb-primary-dark);
+
+    transform: translateY(-1px);
+
+    box-shadow:
+        0 5px 14px rgba(184, 93, 130, 0.22);
+}
+
+.lb-btn-soft {
+    color: var(--lb-primary-dark);
+
+    background: var(--lb-primary-light);
+
+    border: 1px solid #f2d4e0;
+
+    border-radius: 9px;
+
+    padding: 9px 15px;
+
+    font-size: 12px;
+
+    font-weight: 700;
+}
+
+.lb-btn-soft:hover {
+    color: white;
+
+    background: var(--lb-primary);
+}
+
+
+/* =========================================
+   13. FORM VÀ Ô TÌM KIẾM
+========================================= */
+
+.form-control,
+.form-select {
+    min-height: 42px;
+
+    border: 1px solid var(--lb-border);
+
+    border-radius: 9px;
+
+    font-size: 13px;
+
+    color: var(--lb-text);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--lb-primary);
+
+    box-shadow:
+        0 0 0 3px rgba(184, 93, 130, 0.12);
+}
+
+.input-group-text {
+    border-color: var(--lb-border);
+
+    color: var(--lb-primary-dark);
+
+    border-radius: 9px 0 0 9px;
+}
+
+
+/* =========================================
+   14. THÔNG BÁO
+========================================= */
+
+.alert {
+    border: none;
+
+    border-radius: 12px;
+
+    font-size: 13px;
+
+    padding: 14px 17px;
+}
+
+.alert-success {
+    color: #237a59;
+
+    background: var(--lb-success-bg);
+}
+
+.alert-danger {
+    color: #ad3852;
+
+    background: var(--lb-danger-bg);
+}
+
+.alert-warning {
+    color: #996516;
+
+    background: var(--lb-warning-bg);
+}
+
+
+/* =========================================
+   15. KHI KHÔNG CÓ DỮ LIỆU
+========================================= */
+
+.lb-empty {
+    text-align: center;
+
+    padding: 35px 15px !important;
+
+    color: var(--lb-muted) !important;
+
+    font-size: 13px;
+}
+
+
+/* =========================================
+   16. CHART
+========================================= */
+
+.lb-chart-container {
+    position: relative;
+
+    width: 100%;
+
+    height: 320px;
+}
+
+
+/* =========================================
+   17. RESPONSIVE TABLET
+========================================= */
+
+@media (max-width: 991px) {
+
+    :root {
+        --lb-sidebar-width: 220px;
+    }
+
+    .lb-main {
+        padding: 22px 18px;
+    }
+
+    .lb-heading h1 {
+        font-size: 22px;
+    }
+
+}
+
+
+/* =========================================
+   18. RESPONSIVE MOBILE
+========================================= */
+
+@media (max-width: 767px) {
+
+    .lb-sidebar {
+        transform: translateX(-100%);
+
+        transition: transform 0.3s ease;
+    }
+
+    .lb-sidebar.show {
+        transform: translateX(0);
+    }
+
+    .lb-main {
+        margin-left: 0;
+
+        padding: 15px;
+    }
+
+    .lb-topbar {
+        padding: 12px 14px;
+
+        margin-bottom: 20px;
+    }
+
+    .lb-heading h1 {
+        font-size: 20px;
+    }
+
+    .lb-stat {
+        min-height: 135px;
+
+        padding: 17px;
+    }
+
+    .lb-stat-value {
+        font-size: 23px;
+    }
+
+    .lb-user-name {
+        font-size: 12px;
+    }
+
+    .lb-user-role {
+        font-size: 10px;
+    }
+
+}
+
+
+/* =========================================
+   19. RESPONSIVE ĐIỆN THOẠI NHỎ
+========================================= */
+
+@media (max-width: 420px) {
+
+    .lb-main {
+        padding: 10px;
+    }
+
+    .lb-topbar {
+        padding: 10px;
+    }
+
+    .lb-heading h1 {
+        font-size: 18px;
+    }
+
+    .lb-stat-value {
+        font-size: 21px;
+    }
+
+}
