@@ -1,124 +1,507 @@
-
-/* ==============================
-   HEADER - LUMI BEAUTY
-============================== */
-
-.main-header {
-    background: #ffffff;
-    border-bottom: 1px solid #f0e2e6;
+/* LUMI BEAUTY - HEADER V2: selectors are scoped to prevent conflicts */
+#lumi-site-header,
+#lumi-site-header * {
+    box-sizing: border-box;
+}
+#lumi-site-header {
     position: sticky;
     top: 0;
-    z-index: 100;
+    z-index: 2000;
+    width: 100%;
+    background: #fff;
+    border-bottom: 1px solid #f0e3e9;
+    box-shadow: 0 3px 16px rgba(91, 35, 58, .045);
+    font-family: "Segoe UI", Arial, sans-serif !important;
+    color: #49353e;
 }
-
-.header-container {
-    max-width: 1200px;
-    margin: auto;
-    min-height: 78px;
-    padding: 12px 20px;
-    display: flex;
+#lumi-site-header a {
+    text-decoration: none !important;
+}
+#lumi-site-header .lumi-header-container {
+    width: min(100% - 48px, 1500px);
+    margin: 0 auto;
+}
+#lumi-site-header .lumi-header-top {
+    background: #fff;
+}
+#lumi-site-header .lumi-header-top-inner {
+    min-height: 88px;
+    display: grid;
+    grid-template-columns: 330px minmax(280px, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 20px;
+    gap: 34px;
 }
-
-/* LOGO */
-.logo {
-    text-decoration: none;
-    display: flex;
+#lumi-site-header .lumi-logo {
+    display: inline-flex;
+    width: max-content;
     flex-direction: column;
     align-items: center;
-    color: #bd7189;
-    font-weight: bold;
+    color: #a83263 !important;
+    line-height: 1;
 }
-
-.logo-main {
-    font-size: 27px;
+#lumi-site-header .lumi-logo-main {
+    font-family: Georgia, "Times New Roman", serif !important;
+    font-size: 31px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+}
+#lumi-site-header .lumi-logo-sub {
+    margin-top: 8px;
+    padding-left: 4px;
+    color: #887982;
+    font-size: 9px;
+    font-weight: 700;
     letter-spacing: 4px;
 }
-
-.logo-sub {
-    font-size: 11px;
-    letter-spacing: 5px;
+#lumi-site-header .lumi-search {
+    display: flex !important;
+    width: 100%;
+    height: 48px;
+    margin: 0 !important;
+    overflow: hidden;
+    border: 1px solid #ead9e0;
+    border-radius: 28px;
+    background: #fff;
 }
-
-/* MENU */
-.main-nav {
-    display: flex;
+#lumi-site-header .lumi-search input {
+    display: block;
+    flex: 1 1 auto;
+    width: 1%;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0 22px;
+    border: 0 !important;
+    outline: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #33252c;
+    font: 400 15px "Segoe UI", Arial, sans-serif !important;
+}
+#lumi-site-header .lumi-search button {
+    flex: 0 0 auto;
+    height: 100%;
+    margin: 0;
+    padding: 0 27px;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #b83270 !important;
+    color: #fff !important;
+    font: 600 14px "Segoe UI", Arial, sans-serif !important;
+    cursor: pointer;
+}
+#lumi-site-header .lumi-search button:hover { background: #8e244d !important; }
+#lumi-site-header .lumi-actions {
+    display: flex !important;
     align-items: center;
-    gap: 25px;
+    justify-content: flex-end;
+    gap: 22px;
+    white-space: nowrap;
 }
-
-.main-nav a,
-.header-actions a {
-    color: #493b3f;
-    text-decoration: none;
-    font-size: 14px;
-    font-weight: 600;
+#lumi-site-header .lumi-actions a {
+    color: #49353e;
+    font: 500 14px "Segoe UI", Arial, sans-serif;
 }
-
-.main-nav a:hover,
-.main-nav a.active {
-    color: #c46f8b;
-}
-
-/* NÚT CHỨC NĂNG */
-.header-actions {
-    display: flex;
+#lumi-site-header .lumi-account { position: relative; }
+#lumi-site-header .lumi-account-trigger {
+    display: inline-flex !important;
     align-items: center;
-    gap: 15px;
+    gap: 9px;
+    max-width: 220px;
+    min-height: 42px;
+    margin: 0;
+    padding: 5px 11px;
+    border: 1px solid #ead9e0 !important;
+    border-radius: 24px;
+    background: #fff !important;
+    color: #49353e !important;
+    font: 600 14px "Segoe UI", Arial, sans-serif !important;
+    cursor: pointer;
 }
-
-.header-cart,
-.header-account {
-    border: 1px solid #c98299;
-    border-radius: 20px;
-    padding: 9px 15px;
+#lumi-site-header .lumi-account-trigger:hover,
+#lumi-site-header .lumi-account.is-open .lumi-account-trigger {
+    border-color: #d9a6b9 !important;
+    background: #fff7fa !important;
 }
-
-.header-cart {
+#lumi-site-header .lumi-avatar {
     display: inline-flex;
-    align-items: center;
-    gap: 7px;
-}
-
-.header-cart:hover,
-.header-account:hover {
-    background: #c98299;
-    color: white;
-}
-
-/* SỐ LƯỢNG GIỎ HÀNG */
-.cart-count {
-    min-width: 21px;
-    height: 21px;
-    padding: 0 5px;
-    display: inline-flex;
+    width: 29px;
+    height: 29px;
+    flex: 0 0 29px;
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background: #bd7189;
-    color: #ffffff;
-    font-size: 11px;
-    font-weight: bold;
+    background: #f5dce6;
+    color: #8e244d;
+    font: 700 14px Georgia, serif;
+}
+#lumi-site-header .lumi-account-name {
+    display: inline-block;
+    max-width: 115px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+#lumi-site-header .lumi-chevron { color: #8e244d; font-size: 14px; }
+#lumi-site-header .lumi-account-menu {
+    position: absolute;
+    top: calc(100% + 9px);
+    right: 0;
+    z-index: 3000;
+    display: none;
+    width: 225px;
+    padding: 8px;
+    border: 1px solid #f0e3e9;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 12px 30px rgba(76, 30, 49, .16);
+}
+#lumi-site-header .lumi-account.is-open .lumi-account-menu { display: block !important; }
+#lumi-site-header .lumi-account-menu a {
+    display: block !important;
+    width: 100%;
+    padding: 12px 13px;
+    border-radius: 9px;
+    color: #49353e !important;
+    font: 500 14px "Segoe UI", Arial, sans-serif !important;
+}
+#lumi-site-header .lumi-account-menu a:hover {
+    background: #faedf2;
+    color: #8e244d !important;
+}
+#lumi-site-header .lumi-account-menu .lumi-logout {
+    margin-top: 4px;
+    border-top: 1px solid #f2e8ec;
+    color: #a52e58 !important;
+}
+#lumi-site-header .lumi-login {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 17px;
+    border: 1px solid #8e244d;
+    border-radius: 22px;
+    color: #8e244d !important;
+}
+#lumi-site-header .lumi-login:hover { background: #8e244d; color: #fff !important; }
+#lumi-site-header .lumi-cart {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 15px;
+    border: 1px solid #d9a6b9;
+    border-radius: 24px;
+    color: #49353e !important;
+    font-weight: 600 !important;
+}
+#lumi-site-header .lumi-cart-icon { color: #8e244d; font-size: 18px; }
+#lumi-site-header .lumi-cart-count {
+    display: inline-flex;
+    min-width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    border-radius: 20px;
+    background: #c93679;
+    color: #fff;
+    font: 700 11px "Segoe UI", Arial, sans-serif;
+}
+#lumi-site-header .lumi-nav-wrap { border-top: 1px solid #f7f0f3; }
+#lumi-site-header .lumi-nav {
+    min-height: 58px;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(28px, 5vw, 76px);
+}
+#lumi-site-header .lumi-nav a {
+    position: relative;
+    display: inline-block;
+    padding: 19px 0 17px;
+    color: #49353e !important;
+    font: 600 14px "Segoe UI", Arial, sans-serif !important;
+}
+#lumi-site-header .lumi-nav a:hover,
+#lumi-site-header .lumi-nav a.is-active { color: #b83270 !important; }
+#lumi-site-header .lumi-nav a.is-active::after {
+    position: absolute;
+    right: 0;
+    bottom: 8px;
+    left: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: #b83270;
+    content: "";
+}
+@media (max-width: 1100px) {
+    #lumi-site-header .lumi-header-top-inner {
+        grid-template-columns: 250px minmax(220px, 1fr);
+        gap: 16px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+    }
+    #lumi-site-header .lumi-actions { grid-column: 2; grid-row: 1; }
+    #lumi-site-header .lumi-search { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 650px) {
+    #lumi-site-header .lumi-header-container { width: calc(100% - 26px); }
+    #lumi-site-header .lumi-header-top-inner { grid-template-columns: 1fr auto; gap: 10px; }
+    #lumi-site-header .lumi-logo-main { font-size: 22px; letter-spacing: 1px; }
+    #lumi-site-header .lumi-logo-sub { font-size: 7px; letter-spacing: 2px; }
+    #lumi-site-header .lumi-actions { gap: 7px; }
+    #lumi-site-header .lumi-account-trigger { gap: 5px; padding: 4px 6px; font-size: 12px !important; }
+    #lumi-site-header .lumi-avatar { width: 25px; height: 25px; flex-basis: 25px; }
+    #lumi-site-header .lumi-account-name { max-width: 65px; }
+    #lumi-site-header .lumi-cart { gap: 5px; padding: 0 8px; font-size: 12px !important; }
+    #lumi-site-header .lumi-search { grid-column: 1 / -1; grid-row: 2; height: 42px; }
+    #lumi-site-header .lumi-search input { padding: 0 13px; font-size: 13px !important; }
+    #lumi-site-header .lumi-search button { padding: 0 15px; font-size: 12px !important; }
+    #lumi-site-header .lumi-nav { justify-content: flex-start; gap: 24px; overflow-x: auto; }
+    #lumi-site-header .lumi-nav a { flex: 0 0 auto; font-size: 13px !important; }
 }
 
-/* RESPONSIVE */
-@media (max-width: 1000px) {
-    .main-nav {
-        gap: 12px;
+
+/* MEGA MENU DANH MỤC SẢN PHẨM */
+#lumi-site-header { overflow: visible; }
+#lumi-site-header .lumi-nav-wrap,
+#lumi-site-header .lumi-nav { overflow: visible; }
+#lumi-site-header .lumi-nav-dropdown {
+    position: static;
+    display: flex;
+    align-items: center;
+    min-height: 58px;
+}
+#lumi-site-header .lumi-nav-dropdown-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 19px 0 17px;
+    color: #49353e !important;
+    font: 600 14px "Segoe UI", Arial, sans-serif !important;
+}
+#lumi-site-header .lumi-nav-dropdown-link:hover,
+#lumi-site-header .lumi-nav-dropdown:hover > .lumi-nav-dropdown-link,
+#lumi-site-header .lumi-nav-dropdown-link.is-active {
+    color: #b83270 !important;
+}
+#lumi-site-header .lumi-nav-arrow {
+    color: #b83270;
+    font-size: 15px;
+    transition: transform .2s ease;
+}
+#lumi-site-header .lumi-nav-dropdown:hover .lumi-nav-arrow { transform: rotate(180deg); }
+#lumi-site-header .lumi-mega-menu {
+    position: absolute;
+    top: calc(100% - 1px);
+    left: 50%;
+    z-index: 2500;
+    display: block;
+    width: min(1120px, calc(100vw - 40px));
+    padding: 24px 28px 28px;
+    border: 1px solid #f0e0e7;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 18px 42px rgba(76, 30, 49, .15);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate(-50%, 10px);
+    transition: opacity .18s ease, transform .18s ease, visibility .18s ease;
+}
+#lumi-site-header .lumi-nav-dropdown:hover .lumi-mega-menu,
+#lumi-site-header .lumi-nav-dropdown:focus-within .lumi-mega-menu {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate(-50%, 0);
+}
+#lumi-site-header .lumi-mega-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding-bottom: 16px;
+    margin-bottom: 17px;
+    border-bottom: 1px solid #f3e8ed;
+}
+#lumi-site-header .lumi-mega-heading > span {
+    color: #8e244d;
+    font: 700 12px "Segoe UI", Arial, sans-serif;
+    letter-spacing: 2px;
+}
+#lumi-site-header .lumi-mega-heading > a {
+    color: #b83270 !important;
+    font: 600 13px "Segoe UI", Arial, sans-serif !important;
+}
+#lumi-site-header .lumi-mega-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px 14px;
+}
+#lumi-site-header .lumi-mega-category {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    min-height: 54px;
+    padding: 11px 13px;
+    border: 1px solid #f3e8ed;
+    border-radius: 11px;
+    background: #fff;
+    color: #57464e !important;
+    font: 500 14px "Segoe UI", Arial, sans-serif !important;
+    transition: .18s ease;
+}
+#lumi-site-header .lumi-mega-category:hover {
+    border-color: #e7bfd0;
+    background: #fff6f9;
+    color: #8e244d !important;
+    transform: translateY(-2px);
+}
+#lumi-site-header .lumi-mega-category-icon {
+    display: inline-flex;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f9e9ef;
+    color: #b83270;
+}
+#lumi-site-header .lumi-mega-category-arrow {
+    margin-left: auto;
+    color: #b83270;
+    font-size: 20px;
+}
+#lumi-site-header .lumi-mega-empty {
+    padding: 20px;
+    border-radius: 10px;
+    background: #fff7fa;
+    color: #887982;
+    font-size: 14px;
+}
+@media (max-width: 800px) {
+    #lumi-site-header .lumi-mega-menu {
+        position: fixed;
+        top: auto;
+        left: 13px;
+        right: 13px;
+        width: auto;
+        max-height: 65vh;
+        overflow-y: auto;
+        transform: translateY(10px);
     }
+    #lumi-site-header .lumi-nav-dropdown:hover .lumi-mega-menu,
+    #lumi-site-header .lumi-nav-dropdown:focus-within .lumi-mega-menu {
+        transform: translateY(0);
+    }
+    #lumi-site-header .lumi-mega-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+    #lumi-site-header .lumi-mega-grid { grid-template-columns: 1fr; }
+    #lumi-site-header .lumi-mega-heading { align-items: flex-start; flex-direction: column; }
 }
 
-@media (max-width: 700px) {
-    .header-container {
-        flex-wrap: wrap;
-    }
 
-    .main-nav {
-        order: 3;
-        width: 100%;
-        overflow-x: auto;
-        padding: 10px 0;
+/* FIX MEGA MENU: 5 CỘT DANH MỤC CHA/CON - 07/12/2026 */
+#lumi-site-header .lumi-mega-menu {
+    width: min(1390px, calc(100vw - 48px));
+    padding: 25px 30px 30px;
+    max-height: min(72vh, 650px);
+    overflow-y: auto;
+    border-radius: 20px;
+}
+#lumi-site-header .lumi-mega-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: start;
+    gap: 22px;
+}
+#lumi-site-header .lumi-mega-column {
+    min-width: 0;
+    padding: 4px 12px 10px;
+    border-right: 1px solid #f3e6ec;
+}
+#lumi-site-header .lumi-mega-column:last-child { border-right: 0; }
+#lumi-site-header .lumi-mega-parent {
+    display: flex !important;
+    align-items: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 7px 0 12px !important;
+    color: #852449 !important;
+    font: 750 14px/1.4 "Segoe UI", Arial, sans-serif !important;
+    letter-spacing: .2px;
+    border-bottom: 1px solid #f1dfe7;
+}
+#lumi-site-header .lumi-mega-parent:hover { color: #c02e73 !important; }
+#lumi-site-header .lumi-mega-parent-icon {
+    display: inline-flex;
+    flex: 0 0 25px;
+    width: 25px;
+    height: 25px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #fbeaf1;
+    color: #b83270;
+}
+#lumi-site-header .lumi-mega-children {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 3px;
+    margin: 11px 0 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+#lumi-site-header .lumi-mega-children li {
+    display: block !important;
+    width: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+#lumi-site-header .lumi-mega-children li a {
+    display: block !important;
+    width: 100%;
+    padding: 8px 9px !important;
+    border-radius: 8px;
+    color: #65515a !important;
+    font: 400 13px/1.45 "Segoe UI", Arial, sans-serif !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+}
+#lumi-site-header .lumi-mega-children li a:hover {
+    background: #fff2f7;
+    color: #a91e62 !important;
+    padding-left: 13px !important;
+}
+#lumi-site-header .lumi-mega-no-child {
+    margin: 12px 0 0;
+    color: #9b8991;
+    font-size: 12px;
+    line-height: 1.5;
+}
+@media (max-width: 1050px) {
+    #lumi-site-header .lumi-mega-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #lumi-site-header .lumi-mega-column:nth-child(3n) { border-right: 0; }
+}
+@media (max-width: 800px) {
+    #lumi-site-header .lumi-mega-menu {
+        top: 100%;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-height: 68vh;
+        padding: 18px;
+        transform: translateY(10px);
     }
+    #lumi-site-header .lumi-mega-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    #lumi-site-header .lumi-mega-column { border-right: 0; border-bottom: 1px solid #f3e6ec; padding: 4px 5px 12px; }
+}
+@media (max-width: 440px) {
+    #lumi-site-header .lumi-mega-grid { grid-template-columns: 1fr; }
+    #lumi-site-header .lumi-mega-heading { align-items: flex-start; flex-direction: column; }
 }

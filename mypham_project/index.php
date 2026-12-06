@@ -1137,71 +1137,60 @@ a {
     </section>    <!-- DANH SÁCH SẢN PHẨM -->
 
 <?php
-// Năm danh mục cha đã được tạo trong bảng danh_muc.
-$nhom_san_pham = [
-    [
-        'ten' => 'Skin Care',
-        'mo_ta' => 'Chăm sóc và nuôi dưỡng làn da mỗi ngày'
-    ],
-    [
-        'ten' => 'Makeup',
-        'mo_ta' => 'Tỏa sáng với những sản phẩm trang điểm yêu thích'
-    ],
-    [
-        'ten' => 'Chăm sóc cơ thể & tóc',
-        'mo_ta' => 'Chăm sóc toàn diện từ làn da đến mái tóc'
-    ],
-    [
-        'ten' => 'Nước hoa & hương thơm',
-        'mo_ta' => 'Lưu giữ dấu ấn riêng bằng hương thơm tinh tế'
-    ],
-    [
-        'ten' => 'Dụng cụ & phụ kiện',
-        'mo_ta' => 'Hoàn thiện quy trình làm đẹp của bạn'
-    ]
-];
+// Trang chủ chỉ hiển thị đúng 5 danh mục cha theo menu LUMI BEAUTY.
+// ID theo dữ liệu danh_muc trong phpMyAdmin: 8 đến 12.
+$nhom_san_pham = [];
+$sqlDanhMucCha = "SELECT id, ten_danh_muc, mo_ta
+                  FROM danh_muc
+                  WHERE id IN (8, 9, 10, 11, 12)
+                    AND danh_muc_cha_id IS NULL
+                    AND trang_thai = 'hoat_dong'
+                  ORDER BY FIELD(id, 8, 9, 10, 11, 12)";
+$resultDanhMucCha = $conn->query($sqlDanhMucCha);
+if ($resultDanhMucCha) {
+    while ($rowDanhMuc = $resultDanhMucCha->fetch_assoc()) {
+        $nhom_san_pham[] = $rowDanhMuc;
+    }
+}
 
-// Lấy sản phẩm theo danh mục cha thông qua danh mục con.
-function laySanPhamTheoNhom($conn, $tenDanhMucCha) {
+// Mỗi danh mục cha hiển thị tối đa 8 sản phẩm thuộc các danh mục con của nó.
+function laySanPhamTheoNhom($conn, $idDanhMucCha) {
     $sql = "SELECT
                 sp.id,
                 sp.ten_san_pham,
                 sp.gia,
                 sp.so_luong,
                 sp.hinh_anh,
+                sp.thuong_hieu,
                 dm.ten_danh_muc AS ten_danh_muc_con
             FROM san_pham sp
             INNER JOIN danh_muc dm
-                ON sp.danh_muc_id = dm.id
-            INNER JOIN danh_muc cha
-                ON dm.danh_muc_cha_id = cha.id
-            WHERE cha.ten_danh_muc = ?
-              AND cha.trang_thai = 'hoat_dong'
+                ON dm.id = sp.danh_muc_id
+            WHERE dm.danh_muc_cha_id = ?
               AND dm.trang_thai = 'hoat_dong'
               AND sp.trang_thai = 'dang_ban'
-            ORDER BY sp.id DESC
-            LIMIT 4";
+            ORDER BY sp.ngay_tao DESC, sp.id DESC
+            LIMIT 8";
 
     $stmt = $conn->prepare($sql);
     if (!$stmt) {
-        return false;
+        return [];
     }
 
-    $stmt->bind_param('s', $tenDanhMucCha);
+    $stmt->bind_param('i', $idDanhMucCha);
     if (!$stmt->execute()) {
         $stmt->close();
-        return false;
+        return [];
     }
 
     $result = $stmt->get_result();
     $sanPham = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
     $stmt->close();
-
     return $sanPham;
 }
 ?>
 
-<!-- DANH SÁCH 5 NHÓM SẢN PHẨM -->
+<!-- DANH SÁCH SẢN PHẨM THEO CÁC DANH MỤC CHA TRONG DATABASE -->
 <section class="section-wrap">
     <div class="container">
 
@@ -1210,7 +1199,7 @@ function laySanPhamTheoNhom($conn, $tenDanhMucCha) {
             <?php
             $ds_san_pham = laySanPhamTheoNhom(
                 $conn,
-                $nhom['ten']
+                $nhom['id']
             );
             ?>
 
@@ -1224,16 +1213,16 @@ function laySanPhamTheoNhom($conn, $tenDanhMucCha) {
                         </span>
 
                         <h2>
-                            <?= htmlspecialchars($nhom['ten'], ENT_QUOTES, 'UTF-8') ?>
+                            <?= htmlspecialchars($nhom['ten_danh_muc'], ENT_QUOTES, 'UTF-8') ?>
                         </h2>
 
                         <p>
-                            <?= htmlspecialchars($nhom['mo_ta'], ENT_QUOTES, 'UTF-8') ?>
+                            <?= htmlspecialchars($nhom['mo_ta'] ?? 'Khám phá các sản phẩm được tuyển chọn dành riêng cho bạn', ENT_QUOTES, 'UTF-8') ?>
                         </p>
                     </div>
 
                     <a
-                        href="pages/products.php"
+                        href="pages/products.php?danh_muc=<?= (int)$nhom['id'] ?>"
                         class="category-view-all"
                     >
                         Xem tất cả
@@ -1255,9 +1244,13 @@ function laySanPhamTheoNhom($conn, $tenDanhMucCha) {
                                 'UTF-8'
                             );
 
-                            $hinh_anh = trim((string)$sp['hinh_anh']);
-
-                            $duong_dan_anh = 'assets/images/' . rawurlencode($hinh_anh);
+                            $hinh_anh = trim((string)($sp['hinh_anh'] ?? ''));
+                            // Hỗ trợ cả dữ liệu cũ (chỉ tên file) và dữ liệu mới (products/ten-file).
+                            if ($hinh_anh !== '' && strpos($hinh_anh, '/') === false && strpos($hinh_anh, '\\\\') === false) {
+                                $hinh_anh = 'products/' . $hinh_anh;
+                            }
+                            $cac_doan_duong_dan = array_map('rawurlencode', explode('/', str_replace('\\', '/', $hinh_anh)));
+                            $duong_dan_anh = 'assets/images/' . implode('/', $cac_doan_duong_dan);
                             ?>
 
                             <div class="col-6 col-md-4 col-lg-3">
