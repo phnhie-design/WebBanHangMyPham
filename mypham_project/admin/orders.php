@@ -367,269 +367,314 @@ $don_hangs = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $stmt->close();
 ?>
-
 <!DOCTYPE html>
 <html lang="vi">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý đơn hàng - LUMI BEAUTY</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+:root {
+    --wine: #76203f;
+    --wine-dark: #641a35;
+    --wine-light: #963657;
+    --rose: #b84b70;
+    --pink: #b84b70;
+    --rose-pale: #f8eaf0;
+    --page: #fff7fa;
+    --line: #eee3e8;
+    --muted: #8b8588;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: var(--page);
+    color: #342b30;
+    font-family: Arial, sans-serif;
+}
+.container-fluid { padding: 0; }
+.container-fluid > .row { display: block; margin: 0; }
+.sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 100;
+    width: 283px;
+    height: 100vh;
+    min-height: 100vh;
+    overflow-y: auto;
+    padding: 0 16px 24px !important;
+    background: linear-gradient(180deg, #76203f 0%, #681b38 100%);
+    color: #fff;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,.45) transparent;
+}
+.sidebar-brand {
+    padding: 36px 10px 28px;
+    margin-bottom: 20px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,.16);
+}
+.sidebar-brand .brand-name {
+    color: #fff;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 30px;
+    line-height: 1.42;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+.sidebar-brand .brand-sub {
+    margin-top: 7px;
+    color: rgba(255,255,255,.72);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
+}
+.sidebar-section {
+    padding: 14px 14px 10px;
+    color: rgba(255,255,255,.65);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
+.sidebar a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 55px;
+    margin: 3px 0;
+    padding: 13px 15px;
+    border-radius: 11px;
+    color: rgba(255,255,255,.94);
+    text-decoration: none;
+    font-size: 14px;
+    transition: background .18s ease, transform .18s ease;
+}
+.sidebar a i { width: 22px; font-size: 18px; text-align: center; }
+.sidebar a:hover { background: rgba(255,255,255,.11); color: #fff; }
+.sidebar a.active {
+    background: rgba(255,255,255,.17);
+    box-shadow: inset 3px 0 0 #f4c8d7;
+    color: #fff;
+}
+.main-content {
+    width: calc(100% - 283px);
+    min-height: 100vh;
+    margin-left: 283px;
+    padding: 34px 40px 50px;
+}
+.page-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 32px;
+}
+.page-eyebrow {
+    margin-bottom: 7px;
+    color: var(--rose);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+}
+.page-title {
+    margin: 0;
+    color: var(--wine);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 36px;
+    line-height: 1.2;
+    font-weight: 700;
+}
+.page-desc { margin: 7px 0 0; color: var(--muted); font-size: 14px; }
+.date-chip {
+    flex: 0 0 auto;
+    padding: 11px 16px;
+    border: 1px solid var(--line);
+    border-radius: 30px;
+    background: #fff;
+    color: #777076;
+    font-size: 13px;
+    box-shadow: 0 3px 12px rgba(70,25,43,.04);
+}
+.soft-card, .table-card, .stat-card {
+    border: 1px solid rgba(238,227,232,.75);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(85,32,53,.045);
+}
+.soft-card { padding: 25px; margin-bottom: 22px; }
+.table-card { padding: 25px; }
+.section-title {
+    margin: 0 0 5px;
+    color: var(--wine);
+    font-size: 17px;
+    font-weight: 700;
+}
+.section-subtitle, .helper { color: var(--muted); font-size: 13px; }
+.form-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px; }
+.form-label { margin-bottom: 8px; color: #3d3439; font-size: 14px; font-weight: 700; }
+.form-control, .form-select {
+    min-height: 45px;
+    border: 1px solid #e6dfe3;
+    border-radius: 9px;
+    color: #3b3338;
+    box-shadow: none !important;
+    font-size: 14px;
+}
+.form-control:focus, .form-select:focus {
+    border-color: #c77a96;
+    box-shadow: 0 0 0 3px rgba(184,75,112,.10) !important;
+}
+textarea.form-control { min-height: 100px; }
+.input-group-text { border-color: #e6dfe3 !important; border-radius: 0 9px 9px 0; }
+.btn-lumi, .btn-pink {
+    min-height: 42px;
+    padding: 9px 17px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--wine);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+}
+.btn-lumi:hover, .btn-pink:hover { background: var(--wine-light); color: #fff; }
+.btn-lightline {
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid #e8dce2;
+    border-radius: 9px;
+    background: #fff;
+    color: #6e5962;
+    font-size: 13px;
+}
+.btn-lightline:hover { background: var(--rose-pale); color: var(--wine); }
+.table-wrap { width:100%; overflow-x:auto; }
+.table { margin: 12px 0 0; font-size: 13px; }
+.table thead th {
+    padding: 14px 13px;
+    border: 0;
+    background: #f9edf2;
+    color: var(--wine);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.table tbody td { padding: 15px 13px; border-color: #f0e9ed; vertical-align: middle; }
+.table tbody tr:hover { background: #fffafd; }
+.product-img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: #f8edf1; }
+.product-id { color: var(--wine); font-weight: 700; }
+.product-name { color: #3c3036; font-weight: 700; }
+.status-pill { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+.status-on { background:#eaf7ef; color:#27834c; }
+.status-off { background:#f5edf0; color:#8a6876; }
+.action-btn {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:34px; height:34px; border:1px solid #eee2e8; border-radius:9px;
+    background:#fff; color:var(--wine); text-decoration:none;
+}
+.action-btn:hover { background:var(--rose-pale); color:var(--wine); }
+@media (max-width: 900px) {
+    .sidebar { position:relative; width:100%; height:auto; min-height:0; }
+    .sidebar-brand { padding:20px 10px; }
+    .main-content { width:100%; margin-left:0; padding:24px 18px; }
+    .page-title { font-size:29px; }
+}
+@media (max-width: 575px) {
+    .page-top { align-items:flex-start; flex-direction:column; }
+    .soft-card { padding:18px; }
+}
 
-    <title>Quản lý đơn hàng - LUMI BEAUTY</title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
-
-    <style>
-        body {
-            background: #fdf5f8;
-        }
-
-        .lumi {
-            color: #a83263;
-        }
-
-        .card {
-            border: none;
-            border-radius: 14px;
-        }
-
-        .table th {
-            background: #a83263;
-            color: white;
-        }
-    </style>
+/* BỔ SUNG RIÊNG CHO TRANG ĐƠN HÀNG */
+.filter-card { padding: 22px 24px; margin-bottom: 22px; }
+.table-card { padding: 24px; }
+.order-id { color: var(--wine); font-weight: 700; white-space: nowrap; }
+.order-status { display:inline-flex; align-items:center; padding:7px 11px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+.status-pending { background:#fff4df; color:#9a6814; }
+.status-confirmed { background:#eaf1ff; color:#4267a8; }
+.status-shipping { background:#f0eaff; color:#7651a8; }
+.status-complete { background:#e8f6ed; color:#27834c; }
+.status-cancelled { background:#f8e9ed; color:#a13d58; }
+.address-cell { min-width:190px; max-width:280px; white-space:normal; line-height:1.5; }
+.update-form { min-width:135px; }
+.update-form .form-select { min-height:37px; font-size:12px; }
+.update-form .btn { width:100%; margin-top:7px; }
+.empty-state { padding:38px 15px !important; color:var(--muted); text-align:center; }
+</style>
 </head>
-
 <body>
-
-<div class="container-fluid p-4">
-
-    <div class="d-flex justify-content-between align-items-center mb-4">
-
-        <h2 class="lumi">
-            Quản lý đơn hàng
-        </h2>
-
-        <a href="dashboard.php" class="btn btn-outline-secondary">
-            Quay lại trang quản trị
-        </a>
-
-    </div>
-
-    <?php if ($thong_bao !== ''): ?>
-        <div class="alert alert-<?= e($loai_thong_bao) ?>">
-            <?= e($thong_bao) ?>
-        </div>
-    <?php endif; ?>
-
-    <div class="card shadow-sm p-4 mb-4">
-
-        <form method="GET" class="row g-3">
-
-            <div class="col-md-5">
-
-                <input
-                    type="text"
-                    name="tu_khoa"
-                    class="form-control"
-                    placeholder="Nhập mã đơn hàng"
-                    value="<?= e($tu_khoa) ?>"
-                >
-
-            </div>
-
-            <div class="col-md-4">
-
-                <select name="trang_thai" class="form-select">
-
-                    <option value="">Tất cả trạng thái</option>
-
-                    <?php foreach ($ten_trang_thai as $key => $value): ?>
-
-                        <option
-                            value="<?= e($key) ?>"
-                            <?= $loc_trang_thai === $key ? 'selected' : '' ?>
-                        >
-                            <?= e($value) ?>
-                        </option>
-
-                    <?php endforeach; ?>
-
-                </select>
-
-            </div>
-
-            <div class="col-md-3">
-
-                <button class="btn btn-danger w-100">
-                    Tìm kiếm
-                </button>
-
-            </div>
-
-        </form>
-
-    </div>
-
-    <div class="card shadow-sm p-3">
-
-        <div class="table-responsive">
-
-            <table class="table table-bordered table-hover align-middle">
-
-                <thead>
-                    <tr>
-                        <th>Mã đơn</th>
-                        <th>Người nhận</th>
-                        <th>Số điện thoại</th>
-                        <th>Địa chỉ</th>
-                        <th>Tổng tiền</th>
-                        <th>Ngày đặt</th>
-                        <th>Trạng thái</th>
-                        <th>Cập nhật</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-
-                <?php if (empty($don_hangs)): ?>
-
-                    <tr>
-                        <td colspan="8" class="text-center">
-                            Không có đơn hàng.
-                        </td>
-                    </tr>
-
-                <?php else: ?>
-
-                    <?php foreach ($don_hangs as $dh): ?>
-
-                        <tr>
-
-                            <td>
-                                #<?= (int)$dh['id'] ?>
-                            </td>
-
-                            <td>
-                                <?= e($dh['ho_ten_nguoi_nhan']) ?>
-                            </td>
-
-                            <td>
-                                <?= e($dh['so_dien_thoai']) ?>
-                            </td>
-
-                            <td>
-                                <?= e($dh['dia_chi']) ?>
-                            </td>
-
-                            <td>
-                                <?= number_format(
-                                    $dh['tong_tien'],
-                                    0,
-                                    ',',
-                                    '.'
-                                ) ?> đ
-                            </td>
-
-                            <td>
-                                <?= e($dh['ngay_dat']) ?>
-                            </td>
-
-                            <td>
-                                <?= e(
-                                    $ten_trang_thai[$dh['trang_thai']]
-                                    ?? $dh['trang_thai']
-                                ) ?>
-                            </td>
-
-                            <td>
-
-                                <?php if (
-                                    in_array(
-                                        $dh['trang_thai'],
-                                        ['cho_xac_nhan', 'da_xac_nhan', 'dang_giao'],
-                                        true
-                                    )
-                                ): ?>
-
-                                    <form method="POST">
-
-                                        <input
-                                            type="hidden"
-                                            name="csrf_token"
-                                            value="<?= e($_SESSION['csrf_admin_orders']) ?>"
-                                        >
-
-                                        <input
-                                            type="hidden"
-                                            name="don_hang_id"
-                                            value="<?= (int)$dh['id'] ?>"
-                                        >
-
-                                        <select
-                                            name="trang_thai"
-                                            class="form-select form-select-sm mb-2"
-                                            required
-                                        >
-
-                                            <?php
-                                            $lua_chon = [
-                                                'cho_xac_nhan' => ['da_xac_nhan', 'da_huy'],
-                                                'da_xac_nhan' => ['dang_giao', 'da_huy'],
-                                                'dang_giao' => ['hoan_thanh']
-                                            ];
-                                            ?>
-
-                                            <?php foreach (
-                                                $lua_chon[$dh['trang_thai']] ?? []
-                                                as $key
-                                            ): ?>
-
-                                                <option value="<?= e($key) ?>">
-                                                    <?= e($ten_trang_thai[$key]) ?>
-                                                </option>
-
-                                            <?php endforeach; ?>
-
-                                        </select>
-
-                                        <button
-                                            type="submit"
-                                            class="btn btn-danger btn-sm w-100"
-                                        >
-                                            Cập nhật
-                                        </button>
-
-                                    </form>
-
-                                <?php else: ?>
-
-                                    <span class="text-muted">
-                                        Đã kết thúc
-                                    </span>
-
-                                <?php endif; ?>
-
-                            </td>
-
-                        </tr>
-
-                    <?php endforeach; ?>
-
-                <?php endif; ?>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-    </div>
-
+<div class="container-fluid">
+ <div class="row">
+  <aside class="sidebar">
+   <div class="sidebar-brand"><div class="brand-name">LUMI<br>BEAUTY</div><div class="brand-sub">ADMINISTRATION</div></div>
+   <div class="sidebar-section">TỔNG QUAN</div>
+   <a href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+   <div class="sidebar-section">QUẢN LÝ HỆ THỐNG</div>
+   <a href="staff.php"><i class="bi bi-person-gear"></i><span>Quản lý nhân sự</span></a>
+   <a href="customers.php"><i class="bi bi-people"></i><span>Quản lý khách hàng</span></a>
+   <a href="products.php"><i class="bi bi-bag-heart"></i><span>Quản lý sản phẩm</span></a>
+   <a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a>
+   <a href="orders.php" class="active"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a>
+   <a href="inventory.php"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a>
+   <a href="promotions.php"><i class="bi bi-ticket-perforated"></i><span>Quản lý khuyến mãi</span></a>
+   <a href="reports.php"><i class="bi bi-bar-chart-line"></i><span>Báo cáo thống kê</span></a>
+   <a href="accounts.php"><i class="bi bi-person-vcard"></i><span>Quản lý tài khoản</span></a>
+   <a href="logout.php"><i class="bi bi-box-arrow-right"></i><span>Đăng xuất</span></a>
+  </aside>
+  <main class="main-content">
+   <div class="page-top">
+    <div><div class="page-eyebrow">LUMI BEAUTY · ADMIN PANEL</div><h1 class="page-title">Quản lý đơn hàng</h1><p class="page-desc">Theo dõi, tìm kiếm và cập nhật trạng thái đơn hàng của LUMI BEAUTY</p></div>
+    <div class="date-chip"><i class="bi bi-calendar3 me-2"></i><?= date('d/m/Y') ?></div>
+   </div>
+   <?php if ($thong_bao !== ''): ?>
+    <div class="alert alert-<?= e($loai_thong_bao) ?> mb-4"><i class="bi bi-<?= $loai_thong_bao === 'success' ? 'check-circle' : 'exclamation-circle' ?> me-2"></i><?= e($thong_bao) ?></div>
+   <?php endif; ?>
+   <section class="soft-card filter-card">
+    <div class="section-title mb-3"><i class="bi bi-funnel me-2" style="color:var(--pink)"></i>Tìm kiếm và lọc đơn hàng</div>
+    <form method="GET" class="row g-3 align-items-end">
+     <div class="col-lg-5"><label class="form-label" for="tu_khoa">Mã đơn hàng</label><input id="tu_khoa" type="text" name="tu_khoa" class="form-control" placeholder="Nhập mã đơn hàng..." value="<?= e($tu_khoa) ?>"></div>
+     <div class="col-lg-4"><label class="form-label" for="trang_thai">Trạng thái đơn hàng</label><select id="trang_thai" name="trang_thai" class="form-select"><option value="">Tất cả trạng thái</option><?php foreach ($ten_trang_thai as $key => $value): ?><option value="<?= e($key) ?>" <?= $loc_trang_thai === $key ? 'selected' : '' ?>><?= e($value) ?></option><?php endforeach; ?></select></div>
+     <div class="col-lg-3 d-flex gap-2"><button type="submit" class="btn btn-lumi flex-grow-1"><i class="bi bi-search me-2"></i>Tìm kiếm</button><a href="orders.php" class="btn btn-lightline"><i class="bi bi-arrow-counterclockwise"></i></a></div>
+    </form>
+   </section>
+   <section class="table-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2"><div><h2 class="section-title">Danh sách đơn hàng</h2><div class="section-subtitle">Thông tin đơn hàng và trạng thái xử lý trong hệ thống</div></div><span class="date-chip"><i class="bi bi-receipt me-2"></i><?= count($don_hangs) ?> đơn hàng</span></div>
+    <div class="table-wrap"><table class="table align-middle">
+     <thead><tr><th>Mã đơn</th><th>Người nhận</th><th>Số điện thoại</th><th>Địa chỉ</th><th>Tổng tiền</th><th>Ngày đặt</th><th>Trạng thái</th><th>Cập nhật</th></tr></thead>
+     <tbody>
+      <?php if (empty($don_hangs)): ?><tr><td colspan="8" class="empty-state"><i class="bi bi-inbox fs-3 d-block mb-2"></i>Không có đơn hàng phù hợp.</td></tr>
+      <?php else: foreach ($don_hangs as $dh): ?>
+       <tr>
+        <td class="order-id">#<?= (int)$dh['id'] ?></td>
+        <td class="fw-semibold"><?= e($dh['ho_ten_nguoi_nhan']) ?></td>
+        <td class="text-nowrap"><?= e($dh['so_dien_thoai']) ?></td>
+        <td class="address-cell"><?= e($dh['dia_chi']) ?></td>
+        <td class="text-nowrap fw-semibold"><?= number_format((float)$dh['tong_tien'], 0, ',', '.') ?> đ</td>
+        <td class="text-nowrap"><?= e($dh['ngay_dat']) ?></td>
+        <td><span class="order-status <?= match($dh['trang_thai']) { 'cho_xac_nhan'=>'status-pending', 'da_xac_nhan'=>'status-confirmed', 'dang_giao'=>'status-shipping', 'hoan_thanh'=>'status-complete', 'da_huy'=>'status-cancelled', default=>'status-pending' } ?>"><?= e($ten_trang_thai[$dh['trang_thai']] ?? $dh['trang_thai']) ?></span></td>
+        <td>
+         <?php if (in_array($dh['trang_thai'], ['cho_xac_nhan', 'da_xac_nhan', 'dang_giao'], true)): ?>
+          <form method="POST" class="update-form">
+           <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_admin_orders']) ?>">
+           <input type="hidden" name="don_hang_id" value="<?= (int)$dh['id'] ?>">
+           <select name="trang_thai" class="form-select form-select-sm" required>
+            <?php $lua_chon = ['cho_xac_nhan'=>['da_xac_nhan','da_huy'], 'da_xac_nhan'=>['dang_giao','da_huy'], 'dang_giao'=>['hoan_thanh']]; foreach ($lua_chon[$dh['trang_thai']] ?? [] as $key): ?>
+             <option value="<?= e($key) ?>"><?= e($ten_trang_thai[$key]) ?></option>
+            <?php endforeach; ?>
+           </select>
+           <button type="submit" class="btn btn-lumi btn-sm"><i class="bi bi-check2 me-1"></i>Cập nhật</button>
+          </form>
+         <?php else: ?><span class="text-muted small"><i class="bi bi-lock me-1"></i>Đã kết thúc</span><?php endif; ?>
+        </td>
+       </tr>
+      <?php endforeach; endif; ?>
+     </tbody>
+    </table></div>
+   </section>
+  </main>
+ </div>
 </div>
-
 </body>
 </html>

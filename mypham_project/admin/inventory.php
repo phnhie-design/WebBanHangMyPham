@@ -87,29 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw new Exception('Không tìm thấy sản phẩm.');
                     }
 
-                    // Lấy tồn kho cũ từ sản phẩm đã khóa
-$so_luong_cu = (int)$product['so_luong'];
-
-// Tính chênh lệch tăng hoặc giảm
-$chenh_lech = $so_luong_moi - $so_luong_cu;
-
-// Cập nhật tồn kho
-$stmt = $conn->prepare(
-    "UPDATE san_pham
-     SET so_luong = ?
-     WHERE id = ?"
-);
-
-$stmt->bind_param(
-    "ii",
-    $so_luong_moi,
-    $id
-);
-
-$stmt->execute();
-$stmt->close();
-
-// Kiểm tra ghi chú
+                    // Kiểm tra ghi chú
 $ghi_chu = isset($_POST['ghi_chu']) && is_string($_POST['ghi_chu'])
     ? trim($_POST['ghi_chu'])
     : '';
@@ -284,117 +262,239 @@ $vai_tro = $_SESSION['vai_tro'] ?? '';
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
       rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
 <style>
-
+:root {
+    --wine: #76203f;
+    --wine-dark: #641a35;
+    --wine-light: #963657;
+    --rose: #b84b70;
+    --pink: #b84b70;
+    --rose-pale: #f8eaf0;
+    --page: #fff7fa;
+    --line: #eee3e8;
+    --muted: #8b8588;
+}
+* { box-sizing: border-box; }
 body {
-    background: #fff5f7;
+    margin: 0;
+    background: var(--page);
+    color: #342b30;
     font-family: Arial, sans-serif;
 }
-
+.container-fluid { padding: 0; }
+.container-fluid > .row { display: block; margin: 0; }
 .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 100;
+    width: 283px;
+    height: 100vh;
     min-height: 100vh;
-    background: #8b1e3f;
-    color: white;
-    padding: 20px 15px;
+    overflow-y: auto;
+    padding: 0 16px 24px !important;
+    background: linear-gradient(180deg, #76203f 0%, #681b38 100%);
+    color: #fff;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,.45) transparent;
 }
-
-.sidebar h4 {
+.sidebar-brand {
+    padding: 36px 10px 28px;
+    margin-bottom: 20px;
     text-align: center;
-    font-weight: bold;
-    margin-bottom: 30px;
+    border-bottom: 1px solid rgba(255,255,255,.16);
 }
-
+.sidebar-brand .brand-name {
+    color: #fff;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 30px;
+    line-height: 1.42;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+.sidebar-brand .brand-sub {
+    margin-top: 7px;
+    color: rgba(255,255,255,.72);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
+}
+.sidebar-section {
+    padding: 14px 14px 10px;
+    color: rgba(255,255,255,.65);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+}
 .sidebar a {
-    display: block;
-    color: white;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 55px;
+    margin: 3px 0;
+    padding: 13px 15px;
+    border-radius: 11px;
+    color: rgba(255,255,255,.94);
     text-decoration: none;
-    padding: 12px;
-    border-radius: 8px;
-    margin-bottom: 8px;
+    font-size: 14px;
+    transition: background .18s ease, transform .18s ease;
 }
-
-.sidebar a:hover,
+.sidebar a i { width: 22px; font-size: 18px; text-align: center; }
+.sidebar a:hover { background: rgba(255,255,255,.11); color: #fff; }
 .sidebar a.active {
-    background: #b83b60;
+    background: rgba(255,255,255,.17);
+    box-shadow: inset 3px 0 0 #f4c8d7;
+    color: #fff;
 }
-
 .main-content {
-    padding: 30px;
+    width: calc(100% - 283px);
+    min-height: 100vh;
+    margin-left: 283px;
+    padding: 34px 40px 50px;
 }
-
-.card {
-    border: none;
-    border-radius: 15px;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.06);
+.page-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 32px;
 }
-
-.stat-card {
-    padding: 20px;
+.page-eyebrow {
+    margin-bottom: 7px;
+    color: var(--rose);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
 }
-
-.stat-card h6 {
-    color: #777;
+.page-title {
+    margin: 0;
+    color: var(--wine);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 36px;
+    line-height: 1.2;
+    font-weight: 700;
 }
-
-.stat-card h3 {
-    color: #8b1e3f;
-    font-weight: bold;
+.page-desc { margin: 7px 0 0; color: var(--muted); font-size: 14px; }
+.date-chip {
+    flex: 0 0 auto;
+    padding: 11px 16px;
+    border: 1px solid var(--line);
+    border-radius: 30px;
+    background: #fff;
+    color: #777076;
+    font-size: 13px;
+    box-shadow: 0 3px 12px rgba(70,25,43,.04);
 }
-
-.btn-pink {
-    background: #8b1e3f;
-    color: white;
+.soft-card, .table-card, .stat-card {
+    border: 1px solid rgba(238,227,232,.75);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(85,32,53,.045);
 }
-
-.btn-pink:hover {
-    background: #6e1531;
-    color: white;
+.soft-card { padding: 25px; margin-bottom: 22px; }
+.table-card { padding: 25px; }
+.section-title {
+    margin: 0 0 5px;
+    color: var(--wine);
+    font-size: 17px;
+    font-weight: 700;
 }
-
-.table th {
-    background: #f8e1e8;
+.section-subtitle, .helper { color: var(--muted); font-size: 13px; }
+.form-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px; }
+.form-label { margin-bottom: 8px; color: #3d3439; font-size: 14px; font-weight: 700; }
+.form-control, .form-select {
+    min-height: 45px;
+    border: 1px solid #e6dfe3;
+    border-radius: 9px;
+    color: #3b3338;
+    box-shadow: none !important;
+    font-size: 14px;
+}
+.form-control:focus, .form-select:focus {
+    border-color: #c77a96;
+    box-shadow: 0 0 0 3px rgba(184,75,112,.10) !important;
+}
+textarea.form-control { min-height: 100px; }
+.input-group-text { border-color: #e6dfe3 !important; border-radius: 0 9px 9px 0; }
+.btn-lumi, .btn-pink {
+    min-height: 42px;
+    padding: 9px 17px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--wine);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+}
+.btn-lumi:hover, .btn-pink:hover { background: var(--wine-light); color: #fff; }
+.btn-lightline {
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid #e8dce2;
+    border-radius: 9px;
+    background: #fff;
+    color: #6e5962;
+    font-size: 13px;
+}
+.btn-lightline:hover { background: var(--rose-pale); color: var(--wine); }
+.table-wrap { width:100%; overflow-x:auto; }
+.table { margin: 12px 0 0; font-size: 13px; }
+.table thead th {
+    padding: 14px 13px;
+    border: 0;
+    background: #f9edf2;
+    color: var(--wine);
+    font-size: 12px;
+    font-weight: 700;
     white-space: nowrap;
 }
-
-.table td {
-    vertical-align: middle;
+.table tbody td { padding: 15px 13px; border-color: #f0e9ed; vertical-align: middle; }
+.table tbody tr:hover { background: #fffafd; }
+.product-img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: #f8edf1; }
+.product-id { color: var(--wine); font-weight: 700; }
+.product-name { color: #3c3036; font-weight: 700; }
+.status-pill { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+.status-on { background:#eaf7ef; color:#27834c; }
+.status-off { background:#f5edf0; color:#8a6876; }
+.action-btn {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:34px; height:34px; border:1px solid #eee2e8; border-radius:9px;
+    background:#fff; color:var(--wine); text-decoration:none;
+}
+.action-btn:hover { background:var(--rose-pale); color:var(--wine); }
+@media (max-width: 900px) {
+    .sidebar { position:relative; width:100%; height:auto; min-height:0; }
+    .sidebar-brand { padding:20px 10px; }
+    .main-content { width:100%; margin-left:0; padding:24px 18px; }
+    .page-title { font-size:29px; }
+}
+@media (max-width: 575px) {
+    .page-top { align-items:flex-start; flex-direction:column; }
+    .soft-card { padding:18px; }
 }
 
-.form-control,
-.form-select {
-    border-radius: 8px;
-}
-
-.badge-stock {
-    padding: 6px 10px;
-    border-radius: 20px;
-}
-
-.stock-normal {
-    background: #d4edda;
-    color: #155724;
-}
-
-.stock-low {
-    background: #fff3cd;
-    color: #856404;
-}
-
-.stock-out {
-    background: #f8d7da;
-    color: #721c24;
-}
-
-@media(max-width:768px) {
-    .sidebar {
-        min-height: auto;
-    }
-
-    .main-content {
-        padding: 15px;
-    }
-}
+/* Inventory page components */
+.stat-card { position:relative; min-height:150px; padding:22px 24px; overflow:hidden; }
+.stat-card h6 { color:var(--muted); font-size:13px; font-weight:600; margin-bottom:15px; }
+.stat-card h3 { color:var(--wine); font-family:Georgia,'Times New Roman',serif; font-size:30px; font-weight:700; margin:0; }
+.stat-card::after { content:""; position:absolute; right:-18px; bottom:-34px; width:100px; height:100px; border-radius:50%; background:var(--rose-pale); opacity:.55; }
+.inventory-card { padding:25px; margin-bottom:22px; }
+.inventory-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:16px; }
+.badge-stock { display:inline-flex; align-items:center; padding:7px 12px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+.stock-normal { background:#eaf7ef; color:#27834c; }
+.stock-low { background:#fff4df; color:#9a6a12; }
+.stock-out { background:#f9e8ec; color:#a83252; }
+.btn-adjust-stock { border:1px solid #ead7df; background:#fff; color:var(--wine); border-radius:8px; padding:7px 12px; font-size:12px; font-weight:600; }
+.btn-adjust-stock:hover { background:var(--rose-pale); color:var(--wine); }
+.modal-content { border:0; border-radius:18px; overflow:hidden; box-shadow:0 18px 55px rgba(50,20,35,.18); }
+.modal-header { padding:20px 24px; border-bottom:1px solid var(--line); background:#fffafd; }
+.modal-title { color:var(--wine); font-family:Georgia,'Times New Roman',serif; font-weight:700; }
+.modal-body { padding:24px; }
+.modal-footer { padding:16px 24px; border-top:1px solid var(--line); }
+.alert-info { border:1px solid #eadde3; background:#fff7fa; color:#745a66; border-radius:10px; }
 
 </style>
 
@@ -405,41 +505,37 @@ body {
 <div class="container-fluid">
 <div class="row">
 
-<!-- SIDEBAR -->
-<div class="col-md-3 col-lg-2 sidebar">
-
-    <h4>LUMI BEAUTY</h4>
-
-    <a href="dashboard.php">Dashboard</a>
-    <a href="customers.php">Quản lý khách hàng</a>
-    <a href="products.php">Quản lý sản phẩm</a>
-
-    <?php if (in_array($vai_tro, ['quan_ly', 'quan_tri'])): ?>
-        <a href="categories.php">Quản lý danh mục</a>
-    <?php endif; ?>
-
-    <a href="orders.php">Quản lý đơn hàng</a>
-    <a href="inventory.php" class="active">Quản lý kho hàng</a>
-
-    <?php if (in_array($vai_tro, ['quan_ly', 'quan_tri'])): ?>
-        <a href="promotions.php">Quản lý khuyến mãi</a>
-        <a href="reports.php">Báo cáo thống kê</a>
-    <?php endif; ?>
-
-    <?php if ($vai_tro === 'quan_tri'): ?>
-        <a href="accounts.php">Quản lý tài khoản</a>
-    <?php endif; ?>
-
-    <hr>
-
-    <a href="logout.php">Đăng xuất</a>
-
-</div>
+<!-- SIDEBAR THEO GIAO DIỆN MẪU LUMI BEAUTY -->
+<aside class="sidebar">
+    <div class="sidebar-brand">
+        <div class="brand-name">LUMI<br>BEAUTY</div>
+        <div class="brand-sub">ADMINISTRATION</div>
+    </div>
+    <div class="sidebar-section">TỔNG QUAN</div>
+    <a href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+    <div class="sidebar-section">QUẢN LÝ HỆ THỐNG</div>
+    <a href="staff.php"><i class="bi bi-person-gear"></i><span>Quản lý nhân sự</span></a>
+    <a href="customers.php"><i class="bi bi-people"></i><span>Quản lý khách hàng</span></a>
+    <a href="products.php"><i class="bi bi-bag-heart"></i><span>Quản lý sản phẩm</span></a>
+    <a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a>
+    <a href="orders.php"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a>
+    <a href="inventory.php" class="active"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a>
+    <a href="promotions.php"><i class="bi bi-ticket-perforated"></i><span>Quản lý khuyến mãi</span></a>
+    <a href="reports.php"><i class="bi bi-bar-chart-line"></i><span>Báo cáo thống kê</span></a>
+    <a href="accounts.php"><i class="bi bi-person-vcard"></i><span>Quản lý tài khoản</span></a>
+    <a href="logout.php"><i class="bi bi-box-arrow-right"></i><span>Đăng xuất</span></a>
+</aside>
 
 <!-- MAIN -->
-<div class="col-md-9 col-lg-10 main-content">
-
-<h2 class="mb-4">Quản lý kho hàng</h2>
+<main class="main-content">
+<div class="page-top">
+    <div>
+        <div class="page-eyebrow">LUMI BEAUTY · ADMIN PANEL</div>
+        <h1 class="page-title">Quản lý kho hàng</h1>
+        <p class="page-desc">Theo dõi số lượng tồn kho, tình trạng sản phẩm và lịch sử điều chỉnh của LUMI BEAUTY</p>
+    </div>
+    <div class="date-chip"><i class="bi bi-calendar3 me-2"></i><?= date('d/m/Y') ?></div>
+</div>
 
 <?php if ($thong_bao !== ''): ?>
     <div class="alert alert-success">
@@ -457,28 +553,28 @@ body {
 <div class="row g-3 mb-4">
 
     <div class="col-md-3">
-        <div class="card stat-card">
+        <div class="stat-card">
             <h6>Tổng sản phẩm</h6>
             <h3><?= (int)$stats['tong_san_pham'] ?></h3>
         </div>
     </div>
 
     <div class="col-md-3">
-        <div class="card stat-card">
+        <div class="stat-card">
             <h6>Tổng tồn kho</h6>
             <h3><?= (int)$stats['tong_ton_kho'] ?></h3>
         </div>
     </div>
 
     <div class="col-md-3">
-        <div class="card stat-card">
+        <div class="stat-card">
             <h6>Sản phẩm tồn thấp</h6>
             <h3><?= (int)$stats['ton_thap'] ?></h3>
         </div>
     </div>
 
     <div class="col-md-3">
-        <div class="card stat-card">
+        <div class="stat-card">
             <h6>Sản phẩm hết hàng</h6>
             <h3><?= (int)$stats['het_hang'] ?></h3>
         </div>
@@ -487,9 +583,9 @@ body {
 </div>
 
 <!-- DANH SÁCH -->
-<div class="card p-4">
+<section class="table-card inventory-card">
 
-    <h5 class="mb-3">Danh sách tồn kho</h5>
+    <div class="inventory-toolbar"><div><h2 class="section-title">Danh sách tồn kho</h2><div class="section-subtitle">Theo dõi số lượng và tình trạng từng sản phẩm</div></div></div>
 
     <!-- TÌM KIẾM -->
     <form method="GET"
@@ -530,7 +626,7 @@ body {
 
             <button type="submit"
                     class="btn btn-pink w-100">
-                Tìm kiếm
+                <i class="bi bi-search me-2"></i>Tìm kiếm
             </button>
 
         </div>
@@ -540,7 +636,7 @@ body {
     <!-- TABLE -->
     <div class="table-responsive">
 
-        <table class="table table-bordered table-hover">
+        <table class="table table-hover align-middle">
 
             <thead>
 
@@ -619,7 +715,7 @@ body {
 
                             <button
     type="button"
-    class="btn btn-warning btn-sm btn-adjust-stock"
+    class="btn btn-adjust-stock"
     data-id="<?= (int)$product['id'] ?>"
     data-name="<?= h($product['ten_san_pham']) ?>"
     data-stock="<?= $stock ?>"
@@ -650,9 +746,8 @@ body {
 
     </div>
 
-</div>
-
-</div>
+</section>
+</main>
 </div>
 </div>
 
@@ -756,7 +851,7 @@ body {
         Đây là số lượng mới, không phải số lượng nhập thêm.
         Vui lòng ghi rõ lý do điều chỉnh.
     </small>
-</div>/
+</div>
 
                 </div>
 

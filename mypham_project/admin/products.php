@@ -123,7 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $gia_value = (float)$gia;
 
                             $stmt->bind_param(
-                                'sidisssi',
+                                'sidsssi',
                                 $ten_san_pham,
                                 $danh_muc_id,
                                 $gia_value,
@@ -269,648 +269,261 @@ if ($tu_khoa !== '') {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 
-<title>Quản lý sản phẩm | LUMI BEAUTY</title>
+<title>Quản lý sản phẩm - LUMI BEAUTY</title>
 
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
 <style>
-:root{
- --wine:#762b4a;
- --wine2:#913c60;
- --pink:#c87598;
- --pale:#fff5f8;
- --ink:#352832;
- --muted:#8b7b84;
- --line:#f0e4e9;
- --white:#fff;
- --shadow:0 12px 34px rgba(91,43,65,.07);
+:root {
+    --wine: #76203f;
+    --wine-dark: #641a35;
+    --wine-light: #963657;
+    --rose: #b84b70;
+    --pink: #b84b70;
+    --rose-pale: #f8eaf0;
+    --page: #fff7fa;
+    --line: #eee3e8;
+    --muted: #8b8588;
 }
-
-*{
- box-sizing:border-box;
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: var(--page);
+    color: #342b30;
+    font-family: Arial, sans-serif;
 }
-
-body{
- margin:0;
- background:#fbf7f9;
- color:var(--ink);
- font-family:Inter,"Segoe UI",Arial,sans-serif;
+.container-fluid { padding: 0; }
+.container-fluid > .row { display: block; margin: 0; }
+.sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 100;
+    width: 283px;
+    height: 100vh;
+    min-height: 100vh;
+    overflow-y: auto;
+    padding: 0 16px 24px !important;
+    background: linear-gradient(180deg, #76203f 0%, #681b38 100%);
+    color: #fff;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,.45) transparent;
 }
-
-.admin-shell{
- min-height:100vh;
- display:flex;
+.sidebar-brand {
+    padding: 36px 10px 28px;
+    margin-bottom: 20px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,.16);
 }
-
-.sidebar{
- width:258px;
- flex:0 0 258px;
- background:linear-gradient(180deg,#68233f,#843452 65%,#71304b);
- color:#fff;
- padding:27px 17px;
- display:flex;
- flex-direction:column;
+.sidebar-brand .brand-name {
+    color: #fff;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 30px;
+    line-height: 1.42;
+    font-weight: 700;
+    letter-spacing: 2px;
 }
-
-.brand{
- display:flex;
- align-items:center;
- gap:12px;
- padding:0 10px 27px;
- border-bottom:1px solid rgba(255,255,255,.15);
- margin-bottom:23px;
+.sidebar-brand .brand-sub {
+    margin-top: 7px;
+    color: rgba(255,255,255,.72);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 3px;
 }
-
-.brand-icon{
- width:43px;
- height:43px;
- border:1px solid rgba(255,255,255,.55);
- border-radius:14px;
- display:grid;
- place-items:center;
- font-size:21px;
- background:rgba(255,255,255,.1);
+.sidebar-section {
+    padding: 14px 14px 10px;
+    color: rgba(255,255,255,.65);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
 }
-
-.brand-name{
- font-weight:800;
- letter-spacing:2.5px;
- font-size:16px;
+.sidebar a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 55px;
+    margin: 3px 0;
+    padding: 13px 15px;
+    border-radius: 11px;
+    color: rgba(255,255,255,.94);
+    text-decoration: none;
+    font-size: 14px;
+    transition: background .18s ease, transform .18s ease;
 }
-
-.brand-sub{
- font-size:9px;
- letter-spacing:1.8px;
- opacity:.7;
- margin-top:3px;
+.sidebar a i { width: 22px; font-size: 18px; text-align: center; }
+.sidebar a:hover { background: rgba(255,255,255,.11); color: #fff; }
+.sidebar a.active {
+    background: rgba(255,255,255,.17);
+    box-shadow: inset 3px 0 0 #f4c8d7;
+    color: #fff;
 }
-
-.nav-caption{
- font-size:10px;
- letter-spacing:1.7px;
- text-transform:uppercase;
- color:rgba(255,255,255,.55);
- padding:0 12px;
- margin:0 0 10px;
+.main-content {
+    width: calc(100% - 283px);
+    min-height: 100vh;
+    margin-left: 283px;
+    padding: 34px 40px 50px;
 }
-
-.side-link{
- display:flex;
- align-items:center;
- gap:12px;
- color:rgba(255,255,255,.84);
- text-decoration:none;
- padding:11px 13px;
- border-radius:11px;
- margin:3px 0;
- font-size:13px;
- transition:.2s;
+.page-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 32px;
 }
-
-.side-link i{
- font-size:17px;
- width:20px;
- text-align:center;
+.page-eyebrow {
+    margin-bottom: 7px;
+    color: var(--rose);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
 }
-
-.side-link:hover,
-.side-link.active{
- background:rgba(255,255,255,.15);
- color:#fff;
+.page-title {
+    margin: 0;
+    color: var(--wine);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 36px;
+    line-height: 1.2;
+    font-weight: 700;
 }
-
-.side-link.active{
- box-shadow:inset 3px 0 #f0b5cc;
+.page-desc { margin: 7px 0 0; color: var(--muted); font-size: 14px; }
+.date-chip {
+    flex: 0 0 auto;
+    padding: 11px 16px;
+    border: 1px solid var(--line);
+    border-radius: 30px;
+    background: #fff;
+    color: #777076;
+    font-size: 13px;
+    box-shadow: 0 3px 12px rgba(70,25,43,.04);
 }
-
-.sidebar-bottom{
- margin-top:auto;
- padding-top:20px;
- border-top:1px solid rgba(255,255,255,.15);
+.soft-card, .table-card, .stat-card {
+    border: 1px solid rgba(238,227,232,.75);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(85,32,53,.045);
 }
-
-.main-area{
- min-width:0;
- flex:1;
+.soft-card { padding: 25px; margin-bottom: 22px; }
+.table-card { padding: 25px; }
+.section-title {
+    margin: 0 0 5px;
+    color: var(--wine);
+    font-size: 17px;
+    font-weight: 700;
 }
-
-.topbar{
- height:76px;
- background:#fff;
- border-bottom:1px solid var(--line);
- display:flex;
- align-items:center;
- justify-content:space-between;
- padding:0 34px;
- position:sticky;
- top:0;
- z-index:10;
+.section-subtitle, .helper { color: var(--muted); font-size: 13px; }
+.form-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:18px; }
+.form-label { margin-bottom: 8px; color: #3d3439; font-size: 14px; font-weight: 700; }
+.form-control, .form-select {
+    min-height: 45px;
+    border: 1px solid #e6dfe3;
+    border-radius: 9px;
+    color: #3b3338;
+    box-shadow: none !important;
+    font-size: 14px;
 }
-
-.topbar-label{
- font-size:12px;
- color:var(--muted);
+.form-control:focus, .form-select:focus {
+    border-color: #c77a96;
+    box-shadow: 0 0 0 3px rgba(184,75,112,.10) !important;
 }
-
-.admin-user{
- display:flex;
- align-items:center;
- gap:11px;
+textarea.form-control { min-height: 100px; }
+.input-group-text { border-color: #e6dfe3 !important; border-radius: 0 9px 9px 0; }
+.btn-lumi, .btn-pink {
+    min-height: 42px;
+    padding: 9px 17px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--wine);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
 }
-
-.avatar{
- width:38px;
- height:38px;
- border-radius:13px;
- background:#f8e5ed;
- color:var(--wine);
- display:grid;
- place-items:center;
- font-weight:800;
+.btn-lumi:hover, .btn-pink:hover { background: var(--wine-light); color: #fff; }
+.btn-lightline {
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 1px solid #e8dce2;
+    border-radius: 9px;
+    background: #fff;
+    color: #6e5962;
+    font-size: 13px;
 }
-
-.user-name{
- font-size:12px;
- font-weight:700;
+.btn-lightline:hover { background: var(--rose-pale); color: var(--wine); }
+.table-wrap { width:100%; overflow-x:auto; }
+.table { margin: 12px 0 0; font-size: 13px; }
+.table thead th {
+    padding: 14px 13px;
+    border: 0;
+    background: #f9edf2;
+    color: var(--wine);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
 }
-
-.user-role{
- font-size:10px;
- color:var(--muted);
- margin-top:2px;
+.table tbody td { padding: 15px 13px; border-color: #f0e9ed; vertical-align: middle; }
+.table tbody tr:hover { background: #fffafd; }
+.product-img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; background: #f8edf1; }
+.product-id { color: var(--wine); font-weight: 700; }
+.product-name { color: #3c3036; font-weight: 700; }
+.status-pill { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:20px; font-size:11px; font-weight:700; white-space:nowrap; }
+.status-on { background:#eaf7ef; color:#27834c; }
+.status-off { background:#f5edf0; color:#8a6876; }
+.action-btn {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:34px; height:34px; border:1px solid #eee2e8; border-radius:9px;
+    background:#fff; color:var(--wine); text-decoration:none;
 }
-
-.content{
- padding:30px 34px 45px;
- max-width:1600px;
- margin:auto;
+.action-btn:hover { background:var(--rose-pale); color:var(--wine); }
+@media (max-width: 900px) {
+    .sidebar { position:relative; width:100%; height:auto; min-height:0; }
+    .sidebar-brand { padding:20px 10px; }
+    .main-content { width:100%; margin-left:0; padding:24px 18px; }
+    .page-title { font-size:29px; }
 }
-
-.page-heading{
- display:flex;
- justify-content:space-between;
- align-items:flex-start;
- gap:16px;
- margin-bottom:25px;
-}
-
-.eyebrow{
- font-size:10px;
- letter-spacing:1.8px;
- text-transform:uppercase;
- color:var(--pink);
- font-weight:800;
-}
-
-.page-title{
- font-family:Georgia,serif;
- font-size:32px;
- font-weight:500;
- margin:5px 0 6px;
-}
-
-.page-desc{
- color:var(--muted);
- font-size:13px;
- margin:0;
-}
-
-.soft-card{
- background:#fff;
- border:1px solid var(--line);
- border-radius:18px;
- box-shadow:var(--shadow);
- padding:23px;
- margin-bottom:22px;
-}
-
-.section-title{
- font-size:15px;
- font-weight:750;
- margin:0;
- color:var(--ink);
-}
-
-.section-subtitle{
- font-size:11px;
- color:var(--muted);
- margin-top:5px;
-}
-
-.form-label{
- font-size:12px;
- font-weight:700;
- color:#5c4852;
- margin-bottom:7px;
-}
-
-.form-control,
-.form-select{
- border:1px solid #eadde3;
- border-radius:10px;
- min-height:43px;
- font-size:13px;
- color:var(--ink);
-}
-
-.form-control:focus,
-.form-select:focus{
- border-color:#c87598;
- box-shadow:0 0 0 3px rgba(200,117,152,.12);
-}
-
-textarea.form-control{
- min-height:95px;
-}
-
-.btn-lumi{
- background:linear-gradient(110deg,#c87598,#984364);
- border:0;
- color:#fff;
- border-radius:10px;
- padding:10px 17px;
- font-size:12px;
- font-weight:700;
-}
-
-.btn-lumi:hover{
- background:linear-gradient(110deg,#b96689,#7b2e4e);
- color:#fff;
-}
-
-.btn-outline-lumi{
- border:1px solid #d9a2b8;
- color:var(--wine);
- border-radius:10px;
- font-size:12px;
- font-weight:650;
-}
-
-.btn-outline-lumi:hover{
- background:var(--pale);
- color:var(--wine);
- border-color:var(--pink);
-}
-
-.btn-lightline{
- border:1px solid var(--line);
- background:#fff;
- color:#76636d;
- border-radius:10px;
- font-size:12px;
-}
-
-.input-group .form-control{
- border-radius:10px 0 0 10px;
-}
-
-.input-group .btn{
- border-radius:0 10px 10px 0;
-}
-
-.table-wrap{
- overflow-x:auto;
-}
-
-.table{
- margin:0;
- white-space:nowrap;
-}
-
-.table thead th{
- background:#fff7fa;
- color:#806674;
- font-size:10px;
- text-transform:uppercase;
- letter-spacing:.7px;
- font-weight:800;
- padding:14px 12px;
- border-bottom:1px solid var(--line);
-}
-
-.table tbody td{
- padding:13px 12px;
- border-color:#f4edf0;
- font-size:12px;
- vertical-align:middle;
-}
-
-.table tbody tr:hover{
- background:#fffafd;
-}
-
-.product-img{
- width:54px;
- height:54px;
- object-fit:cover;
- border-radius:12px;
- border:1px solid var(--line);
- background:#fff7fa;
-}
-
-.product-name{
- font-weight:700;
- color:#44313b;
- max-width:250px;
- white-space:normal;
-}
-
-.product-id{
- color:#a18d97;
- font-size:11px;
-}
-
-.status-pill{
- display:inline-flex;
- align-items:center;
- gap:6px;
- padding:6px 10px;
- border-radius:30px;
- font-size:10px;
- font-weight:750;
-}
-
-.status-on{
- background:#eaf7f0;
- color:#278354;
-}
-
-.status-off{
- background:#f1edf0;
- color:#82737c;
-}
-
-.action-btn{
- width:32px;
- height:32px;
- border:1px solid var(--line);
- border-radius:9px;
- background:#fff;
- color:#795367;
- display:inline-grid;
- place-items:center;
- text-decoration:none;
-}
-
-.action-btn:hover{
- background:var(--pale);
- color:var(--wine);
-}
-
-.alert{
- border:0;
- border-radius:12px;
- font-size:13px;
-}
-
-.helper{
- font-size:10px;
- color:#9a8992;
- margin-top:6px;
-}
-
-.form-top{
- display:flex;
- justify-content:space-between;
- align-items:flex-start;
- gap:12px;
- margin-bottom:20px;
-}
-
-.search-box{
- max-width:490px;
-}
-
-.empty-state{
- padding:42px 15px;
- text-align:center;
- color:var(--muted);
-}
-
-.empty-state i{
- font-size:30px;
- color:#d7a5b9;
- display:block;
- margin-bottom:10px;
-}
-
-@media(max-width:900px){
- .sidebar{
-  width:220px;
-  flex-basis:220px;
- }
-
- .content{
-  padding:24px 20px;
- }
-
- .topbar{
-  padding:0 20px;
- }
-}
-
-@media(max-width:700px){
- .admin-shell{
-  display:block;
- }
-
- .sidebar{
-  width:100%;
-  min-height:0;
-  padding:14px;
- }
-
- .brand{
-  padding:0 5px 13px;
-  margin-bottom:12px;
- }
-
- .sidebar nav{
-  display:flex;
-  overflow:auto;
-  gap:5px;
- }
-
- .nav-caption{
-  display:none;
- }
-
- .side-link{
-  white-space:nowrap;
-  margin:0;
-  padding:9px 11px;
- }
-
- .sidebar-bottom{
-  display:flex;
-  margin-top:8px;
-  padding-top:8px;
- }
-
- .topbar{
-  height:64px;
-  padding:0 16px;
- }
-
- .content{
-  padding:20px 14px;
- }
-
- .page-heading{
-  display:block;
- }
-
- .page-title{
-  font-size:27px;
- }
-
- .soft-card{
-  padding:17px;
- }
-
- .user-name{
-  max-width:120px;
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
- }
+@media (max-width: 575px) {
+    .page-top { align-items:flex-start; flex-direction:column; }
+    .soft-card { padding:18px; }
 }
 </style>
 </head><body>
 
-<div class="admin-shell">
-
-<!-- SIDEBAR -->
-<aside class="sidebar">
-
-    <div class="brand">
-        <div class="brand-icon">
-            <i class="bi bi-flower1"></i>
-        </div>
-
-        <div>
-            <div class="brand-name">LUMI BEAUTY</div>
-            <div class="brand-sub">ADMINISTRATION</div>
-        </div>
-    </div>
-
-    <div class="nav-caption">Tổng quan</div>
-
-    <nav>
-        <a class="side-link" href="dashboard.php">
-            <i class="bi bi-grid-1x2"></i>Dashboard
-        </a>
-
-        <?php if (($_SESSION['vai_tro'] ?? '') === 'quan_tri'): ?>
-            <a class="side-link" href="accounts.php">
-                <i class="bi bi-people"></i>Quản lý nhân sự
-            </a>
-        <?php endif; ?>
-
-        <a class="side-link" href="customers.php">
-            <i class="bi bi-person-lines-fill"></i>Khách hàng
-        </a>
-
-        <a class="side-link active" href="products.php">
-            <i class="bi bi-bag-heart"></i>Sản phẩm
-        </a>
-
-        <?php if (in_array($_SESSION['vai_tro'] ?? '', ['quan_ly','quan_tri'], true)): ?>
-            <a class="side-link" href="categories.php">
-                <i class="bi bi-tags"></i>Danh mục
-            </a>
-        <?php endif; ?>
-
-        <a class="side-link" href="orders.php">
-            <i class="bi bi-receipt"></i>Đơn hàng
-        </a>
-
-        <a class="side-link" href="inventory.php">
-            <i class="bi bi-box-seam"></i>Kho hàng
-        </a>
-
-        <?php if (in_array($_SESSION['vai_tro'] ?? '', ['quan_ly','quan_tri'], true)): ?>
-            <a class="side-link" href="promotions.php">
-                <i class="bi bi-ticket-perforated"></i>Khuyến mãi
-            </a>
-
-            <a class="side-link" href="reports.php">
-                <i class="bi bi-bar-chart-line"></i>Báo cáo thống kê
-            </a>
-        <?php endif; ?>
-    </nav>
-
-    <div class="sidebar-bottom">
-        <a class="side-link" href="../index.php" target="_blank">
-            <i class="bi bi-globe"></i>Xem website
-        </a>
-
-        <a class="side-link" href="logout.php">
-            <i class="bi bi-box-arrow-left"></i>Đăng xuất
-        </a>
-    </div>
-
-</aside>
-
-<!-- NỘI DUNG CHÍNH -->
-<main class="main-area">
-
-    <!-- HEADER -->
-    <header class="topbar">
-
-        <div>
-            <div class="fw-bold" style="font-size:13px">
-                Khu vực quản trị
+<div class="container-fluid">
+    <div class="row">
+        <!-- SIDEBAR THEO GIAO DIỆN MẪU LUMI BEAUTY -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-name">LUMI<br>BEAUTY</div>
+                <div class="brand-sub">ADMINISTRATION</div>
             </div>
 
-            <div class="topbar-label">
-                LUMI BEAUTY / Sản phẩm
-            </div>
-        </div>
+            <div class="sidebar-section">TỔNG QUAN</div>
+            <a href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
 
-        <div class="admin-user">
+            <div class="sidebar-section">QUẢN LÝ HỆ THỐNG</div>
+            <a href="staff.php"><i class="bi bi-person-gear"></i><span>Quản lý nhân sự</span></a>
+            <a href="customers.php"><i class="bi bi-people"></i><span>Quản lý khách hàng</span></a>
+            <a href="products.php" class="active"><i class="bi bi-bag-heart"></i><span>Quản lý sản phẩm</span></a>
+            <a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a>
+            <a href="orders.php"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a>
+            <a href="inventory.php"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a>
+            <a href="promotions.php"><i class="bi bi-ticket-perforated"></i><span>Quản lý khuyến mãi</span></a>
+            <a href="reports.php"><i class="bi bi-bar-chart-line"></i><span>Báo cáo thống kê</span></a>
+            <a href="accounts.php"><i class="bi bi-person-vcard"></i><span>Quản lý tài khoản</span></a>
+            <a href="logout.php"><i class="bi bi-box-arrow-right"></i><span>Đăng xuất</span></a>
+        </aside>
 
-            <div class="avatar">
-                <i class="bi bi-person-fill"></i>
-            </div>
-
-            <div>
-                <div class="user-name">
-                    <?= h($_SESSION['ho_ten'] ?? 'Quản trị viên') ?>
-                </div>
-
-                <div class="user-role">
-                    <?= h(role_name($_SESSION['vai_tro'] ?? '')) ?>
-                </div>
-            </div>
-
-        </div>
-
-    </header>
-
+        <!-- CONTENT -->
+        <main class="main-content">
     <div class="content">
 
-        <!-- TIÊU ĐỀ -->
-        <div class="page-heading">
-
+        <div class="page-top">
             <div>
-                <div class="eyebrow">Product management</div>
-
-                <h1 class="page-title">
-                    Quản lý sản phẩm
-                </h1>
-
-                <p class="page-desc">
-                    Quản lý thông tin, giá bán, tồn kho và trạng thái hiển thị của sản phẩm.
-                </p>
+                <div class="page-eyebrow">LUMI BEAUTY · ADMIN PANEL</div>
+                <h1 class="page-title">Quản lý sản phẩm</h1>
+                <p class="page-desc">Theo dõi thông tin, giá bán, tồn kho và trạng thái hiển thị sản phẩm của LUMI BEAUTY</p>
             </div>
-
-            <a href="#product-form" class="btn btn-lumi">
-                <i class="bi bi-plus-lg me-2"></i>
-                Thêm sản phẩm
-            </a>
-
+            <div class="date-chip"><i class="bi bi-calendar3 me-2"></i><?= date('d/m/Y') ?></div>
         </div>
 
         <!-- THÔNG BÁO LỖI -->
@@ -1383,8 +996,8 @@ textarea.form-control{
 
     </div>
 
-</main>
-
+        </main>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
