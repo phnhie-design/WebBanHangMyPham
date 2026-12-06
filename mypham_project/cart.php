@@ -33,8 +33,11 @@ function redirect_cart() {
 // ============================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    if (!isset($_POST['csrf_token']) ||
-        !hash_equals($_SESSION['csrf_cart'], $_POST['csrf_token'])) {
+    if (
+    !isset($_POST['csrf_token']) ||
+    !is_string($_POST['csrf_token']) ||
+    !hash_equals($_SESSION['csrf_cart'], $_POST['csrf_token'])
+) {
 
         $loi = "Yêu cầu không hợp lệ. Vui lòng thử lại.";
 
@@ -150,64 +153,7 @@ if ($action === 'add') {
 }
 
 
-            $san_pham_id = (int)($_POST['san_pham_id'] ?? 0);
-            $so_luong = (int)($_POST['so_luong'] ?? 1);
-
-            if ($san_pham_id <= 0 || $so_luong <= 0) {
-
-                $_SESSION['cart_flash'] = "Thông tin sản phẩm không hợp lệ.";
-                redirect_cart();
-
-            }
-
-            $stmt = $conn->prepare(
-                "SELECT id, ten_san_pham, so_luong, trang_thai
-                 FROM san_pham
-                 WHERE id = ?
-                 LIMIT 1"
-            );
-
-            $stmt->bind_param("i", $san_pham_id);
-            $stmt->execute();
-
-            $result = $stmt->get_result();
-            $sp = $result->fetch_assoc();
-
-            $stmt->close();
-
-            if (!$sp || $sp['trang_thai'] !== 'dang_ban') {
-
-                $_SESSION['cart_flash'] = "Sản phẩm không tồn tại hoặc đã ngừng bán.";
-                redirect_cart();
-
-            }
-
-            if ((int)$sp['so_luong'] <= 0) {
-
-                $_SESSION['cart_flash'] = "Sản phẩm đã hết hàng.";
-                redirect_cart();
-
-            }
-
-            $so_luong_hien_tai = (int)($_SESSION['gio_hang'][$san_pham_id] ?? 0);
-            $so_luong_moi = $so_luong_hien_tai + $so_luong;
-
-            if ($so_luong_moi > (int)$sp['so_luong']) {
-
-                $_SESSION['cart_flash'] =
-                    "Số lượng vượt quá tồn kho. Hiện còn ".$sp['so_luong']." sản phẩm.";
-
-                redirect_cart();
-
-            }
-
-            $_SESSION['gio_hang'][$san_pham_id] = $so_luong_moi;
-
-            $_SESSION['cart_flash'] =
-                "Đã thêm ".$sp['ten_san_pham']." vào giỏ hàng.";
-
-            redirect_cart();
-        }
+            
 
         // --------------------------------------
         // CẬP NHẬT GIỎ
@@ -295,6 +241,7 @@ if ($action === 'add') {
             redirect_cart();
         }
     }
+}
 
 
 // ============================================
@@ -378,82 +325,268 @@ $so_sp_gio = array_sum($_SESSION['gio_hang']);
 
 <style>
 
-body {
-    background:#fff8fb;
-    font-family:Arial,sans-serif;
-    color:#333;
+
+:root {
+    --lumi-pink: #b64b78;
+    --lumi-wine: #792b4c;
+    --lumi-light: #fff0f5;
+    --lumi-cream: #fffafd;
+    --lumi-border: #f1dce5;
+    --lumi-text: #40313a;
+    --lumi-muted: #93828b;
 }
 
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background:
+        radial-gradient(circle at 10% 5%, #ffeaf2, transparent 30%),
+        linear-gradient(135deg, #fffafd, #fff5f8);
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--lumi-text);
+}
+
+/* HEADER */
 .header {
-    background:white;
-    padding:20px 0;
-    border-bottom:1px solid #f1dce5;
+    background: rgba(255,255,255,.94);
+    padding: 19px 0;
+    border-bottom: 1px solid var(--lumi-border);
+    box-shadow: 0 4px 20px rgba(121,43,76,.045);
 }
 
 .logo {
-    color:#a83263;
-    font-size:27px;
-    font-weight:bold;
-    text-decoration:none;
+    color: var(--lumi-wine);
+    font-family: Georgia, serif;
+    font-size: 29px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-decoration: none;
 }
 
+.header .btn {
+    border-radius: 25px;
+    padding: 8px 17px;
+    font-weight: 600;
+}
+
+/* TIÊU ĐỀ GIỎ HÀNG */
+main.container {
+    max-width: 1250px;
+    padding-top: 48px !important;
+    padding-bottom: 55px !important;
+}
+
+main h2 {
+    color: var(--lumi-wine) !important;
+    font-family: Georgia, serif;
+    font-size: 35px;
+    font-weight: 700;
+    letter-spacing: .3px;
+}
+
+main > p {
+    color: var(--lumi-muted);
+    font-size: 15px;
+    margin-bottom: 30px !important;
+}
+
+/* THẺ SẢN PHẨM */
 .cart-card {
-    background:white;
-    border:1px solid #f1dce5;
-    border-radius:15px;
-    padding:20px;
-    margin-bottom:20px;
+    background: rgba(255,255,255,.96);
+    border: 1px solid var(--lumi-border);
+    border-radius: 20px;
+    padding: 23px;
+    margin-bottom: 19px;
+    box-shadow: 0 7px 24px rgba(121,43,76,.045);
+    transition: transform .25s, box-shadow .25s;
 }
 
+.cart-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 13px 30px rgba(121,43,76,.09);
+}
+
+/* ẢNH SẢN PHẨM */
 .cart-img {
-    width:100px;
-    height:100px;
-    object-fit:cover;
-    background:#fff0f6;
-    border-radius:10px;
+    width: 112px;
+    height: 112px;
+    object-fit: cover;
+    background: var(--lumi-light);
+    border: 1px solid #f8e5ed;
+    border-radius: 16px;
+    display: block;
 }
 
+/* TÊN VÀ GIÁ */
+.cart-card h6 {
+    color: var(--lumi-wine) !important;
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.cart-card p {
+    font-size: 14px;
+    color: #66545e;
+}
+
+.cart-card .text-muted {
+    color: var(--lumi-muted) !important;
+}
+
+/* Ô SỐ LƯỢNG */
+.cart-card input[type="number"] {
+    border: 1px solid var(--lumi-border);
+    border-radius: 11px;
+    padding: 11px 12px;
+    font-weight: 600;
+    color: var(--lumi-wine);
+    background: #fffafd;
+    min-height: 45px;
+}
+
+.cart-card input[type="number"]:focus {
+    border-color: var(--lumi-pink);
+    box-shadow: 0 0 0 4px rgba(182,75,120,.12);
+    outline: none;
+}
+
+/* THÀNH TIỀN */
+.cart-card strong {
+    color: var(--lumi-wine);
+    font-size: 16px;
+}
+
+/* NÚT LUMI */
 .btn-lumi {
-    background:#a83263;
-    color:white;
-    border:none;
+    background: linear-gradient(135deg, #c65d89, #873052);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 11px 20px;
+    font-weight: 700;
+    transition: .2s;
 }
 
 .btn-lumi:hover {
-    background:#85254c;
-    color:white;
+    background: linear-gradient(135deg, #a83d6b, #722b49);
+    color: white;
+    transform: translateY(-2px);
 }
 
 .btn-outline-lumi {
-    color:#a83263;
-    border:1px solid #a83263;
+    color: var(--lumi-wine);
+    border: 1px solid #c77a99;
+    border-radius: 11px;
+    padding: 10px 18px;
+    font-weight: 600;
+    background: white;
 }
 
 .btn-outline-lumi:hover {
-    background:#a83263;
-    color:white;
+    background: var(--lumi-wine);
+    color: white;
+    border-color: var(--lumi-wine);
 }
 
-.total {
-    color:#a83263;
-    font-size:24px;
-    font-weight:bold;
+/* NÚT XÓA */
+.btn-outline-danger {
+    border-radius: 11px;
+    padding: 9px 15px;
+    font-weight: 600;
 }
 
+/* TỔNG TIỀN */
+.cart-card .total {
+    color: var(--lumi-wine);
+    font-family: Georgia, serif;
+    font-size: 29px;
+    font-weight: bold;
+    margin-bottom: 8px;
+}
+
+.cart-card .btn-lg {
+    padding: 13px 27px;
+    font-size: 16px;
+}
+
+/* KHU VỰC GIỎ TRỐNG */
 .empty-box {
-    background:white;
-    border:1px solid #f1dce5;
-    border-radius:15px;
-    padding:50px 20px;
-    text-align:center;
+    background: rgba(255,255,255,.95);
+    border: 1px solid var(--lumi-border);
+    border-radius: 23px;
+    padding: 65px 20px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(121,43,76,.05);
 }
 
+.empty-box h4 {
+    color: var(--lumi-wine) !important;
+    font-family: Georgia, serif;
+    font-weight: bold;
+}
+
+/* THÔNG BÁO */
+.alert {
+    border-radius: 13px;
+    border: none;
+    padding: 14px 18px;
+}
+
+/* FOOTER */
 footer {
-    background:#a83263;
-    color:white;
-    padding:25px;
-    margin-top:50px;
-    text-align:center;
+    background: linear-gradient(120deg, #873052, #b64b78);
+    color: white;
+    padding: 32px 20px;
+    margin-top: 45px;
+    text-align: center;
+}
+
+footer h5 {
+    font-family: Georgia, serif;
+    font-size: 23px;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+/* MOBILE */
+@media (max-width: 767px) {
+    main.container {
+        padding-top: 30px !important;
+    }
+
+    main h2 {
+        font-size: 28px;
+    }
+
+    .cart-card {
+        padding: 15px;
+        border-radius: 16px;
+    }
+
+    .cart-img {
+        width: 90px;
+        height: 90px;
+    }
+
+    .cart-card .total {
+        font-size: 24px;
+    }
+
+    .cart-card .text-md-end {
+        text-align: left !important;
+        margin-top: 15px;
+    }
+
+    .cart-card .btn-lg {
+        width: 100%;
+    }
+
+    .logo {
+        font-size: 24px;
+    }
 }
 
 </style>
@@ -463,63 +596,24 @@ footer {
 <body>
 
 <!-- HEADER -->
-<header class="header">
-
-<div class="container">
-
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-
-<a href="index.php" class="logo">
-LUMI BEAUTY
-</a>
-
-<div class="d-flex gap-2 flex-wrap">
-
-<a href="index.php"
-   class="btn btn-outline-lumi btn-sm">
-Trang chủ
-</a>
-
-<a href="pages/products.php"
-   class="btn btn-outline-lumi btn-sm">
-Mua sắm
-</a>
-
-<?php if (isset($_SESSION['nguoi_dung_id'])): ?>
-
-<a href="my_orders.php"
-   class="btn btn-outline-lumi btn-sm">
-Đơn hàng
-</a>
-
-<a href="profile.php"
-   class="btn btn-outline-lumi btn-sm">
-Tài khoản
-</a>
-
-<?php else: ?>
-
-<a href="login.php"
-   class="btn btn-outline-lumi btn-sm">
-Đăng nhập
-</a>
-
-<?php endif; ?>
-
-</div>
-
-</div>
-
-</div>
-
-</header>
-
+<?php include __DIR__ . '/includes/header.php'; ?>
 <!-- MAIN -->
 <main class="container py-5">
 
-<h2 class="mb-2" style="color:#a83263;font-weight:bold">
-Giỏ hàng của bạn
-</h2>
+<div class="mb-4">
+    <span class="text-uppercase small fw-bold"
+          style="color:#b64b78;letter-spacing:3px">
+        LUMI BEAUTY COLLECTION
+    </span>
+
+    <h2 class="mb-2 mt-2">
+        Giỏ hàng của bạn
+    </h2>
+
+    <p class="text-muted mb-0">
+        Những lựa chọn làm đẹp đang chờ bạn.
+    </p>
+</div>
 
 <p class="text-muted mb-4">
 Kiểm tra sản phẩm và số lượng trước khi đặt hàng.
@@ -554,7 +648,7 @@ Giỏ hàng của bạn đang trống
 Hãy chọn những sản phẩm yêu thích tại LUMI BEAUTY.
 </p>
 
-<a href="pages/products.php"
+<a href="san_pham.php"
    class="btn btn-lumi mt-2">
 Mua sắm ngay
 </a>
@@ -563,7 +657,7 @@ Mua sắm ngay
 
 <?php else: ?>
 
-<form method="POST" action="cart.php">
+<form method="POST" action="cart.php" id="cartUpdateForm">
 
 <input type="hidden" name="csrf_token"
        value="<?= e($_SESSION['csrf_cart']) ?>">
@@ -621,17 +715,21 @@ Số lượng
 
 <input type="number"
        name="quantities[<?= (int)$sp['id'] ?>]"
-       class="form-control"
+       class="form-control quantity-input"
        min="1"
        max="<?= (int)$sp['so_luong'] ?>"
-       value="<?= (int)$sp['so_luong_gio'] ?>">
+       value="<?= (int)$sp['so_luong_gio'] ?>"
+       data-price="<?= (float)$sp['gia'] ?>">
 
 </div>
 
 <div class="col-6 col-md-2">
 
-<strong>
-<?= number_format((float)$sp['thanh_tien'],0,',','.') ?> đ
+<strong
+    class="line-total"
+    data-price="<?= (float)$sp['gia'] ?>"
+>
+    <?= number_format((float)$sp['thanh_tien'],0,',','.') ?> đ
 </strong>
 
 </div>
@@ -655,12 +753,7 @@ Xóa
 <!-- CẬP NHẬT -->
 <div class="d-flex justify-content-between flex-wrap gap-2 mb-4">
 
-<button type="submit"
-        class="btn btn-outline-lumi">
-Cập nhật giỏ hàng
-</button>
-
-<a href="pages/products.php"
+<a href="san_pham.php"
    class="btn btn-outline-lumi">
 Tiếp tục mua sắm
 </a>
@@ -701,8 +794,8 @@ Tiếp tục mua sắm
 <div class="col-md-6">
 
 <strong>
-Tổng sản phẩm:
-<?= (int)$so_sp_gio ?>
+    Tổng sản phẩm:
+    <span id="totalItems"><?= (int)$so_sp_gio ?></span>
 </strong>
 
 </div>
@@ -710,8 +803,10 @@ Tổng sản phẩm:
 <div class="col-md-6 text-md-end">
 
 <div class="total">
-Tổng tiền:
-<?= number_format($tong_tien,0,',','.') ?> đ
+    Tổng tiền:
+    <span id="grandTotal">
+        <?= number_format($tong_tien,0,',','.') ?> đ
+    </span>
 </div>
 
 <p class="text-muted small">
@@ -762,6 +857,89 @@ Chăm sóc sắc đẹp - Tỏa sáng mỗi ngày
 </p>
 
 </footer>
+<script>
 
+document.addEventListener('DOMContentLoaded', function () {
+
+    const form = document.getElementById('cartUpdateForm');
+
+    if (!form) return;
+
+    const inputs = form.querySelectorAll('.quantity-input');
+    const grandTotal = document.getElementById('grandTotal');
+    const totalItems = document.getElementById('totalItems');
+
+    // Định dạng tiền Việt Nam
+    function formatMoney(number) {
+        return new Intl.NumberFormat('vi-VN').format(number) + ' đ';
+    }
+
+    // Tính lại thành tiền và tổng tiền
+    function calculateCart() {
+
+        let total = 0;
+        let count = 0;
+
+        inputs.forEach(function (input) {
+
+            const price = Number(input.dataset.price) || 0;
+            const quantity = Math.max(0, Number(input.value) || 0);
+
+            const lineTotal = price * quantity;
+
+            const card = input.closest('.cart-card');
+            const lineElement = card.querySelector('.line-total');
+
+            if (lineElement) {
+                lineElement.textContent = formatMoney(lineTotal);
+            }
+
+            total += lineTotal;
+            count += quantity;
+        });
+
+        if (grandTotal) {
+            grandTotal.textContent = formatMoney(total);
+        }
+
+        if (totalItems) {
+            totalItems.textContent = count;
+        }
+    }
+
+    // Thay đổi số lượng thì tính tiền ngay
+    inputs.forEach(function (input) {
+
+        input.addEventListener('input', function () {
+            calculateCart();
+        });
+
+        // Khi nhập xong và rời khỏi ô số lượng
+        input.addEventListener('change', function () {
+
+            let quantity = Number(input.value);
+            const max = Number(input.max);
+
+            if (!Number.isFinite(quantity) || quantity < 1) {
+                quantity = 1;
+            }
+
+            if (max > 0 && quantity > max) {
+                quantity = max;
+            }
+
+            input.value = quantity;
+
+            calculateCart();
+
+            // Tự động gửi số lượng mới lên PHP để lưu
+            form.requestSubmit();
+        });
+
+    });
+
+});
+
+</script>
 </body>
 </html>

@@ -25,59 +25,164 @@ $thong_bao = '';
 ========================= */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    if (!isset($_POST['csrf_token']) ||
-        !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
-        die('Yêu cầu không hợp lệ.');
-    }
+    $csrfToken = isset($_POST['csrf_token']) && is_string($_POST['csrf_token'])
+        ? $_POST['csrf_token']
+        : '';
 
-    $action = $_POST['action'] ?? '';
+    if (
+        $csrfToken === '' ||
+        !isset($_SESSION['csrf_token']) ||
+        !is_string($_SESSION['csrf_token']) ||
+        !hash_equals($_SESSION['csrf_token'], $csrfToken)
+    ) {
+        $loi = 'Phiên làm việc không hợp lệ. Vui lòng tải lại trang.';
 
-    if ($action === 'adjust_stock') {
+    } else {
 
-        $id = intval($_POST['id'] ?? 0);
-        $so_luong_moi = filter_var(
-            $_POST['so_luong_moi'] ?? null,
-            FILTER_VALIDATE_INT
-        );
+        $action = isset($_POST['action']) && is_string($_POST['action'])
+            ? $_POST['action']
+            : '';
 
-        $ghi_chu = trim($_POST['ghi_chu'] ?? '');
+        if ($action === 'adjust_stock') {
 
-        if ($id <= 0 || $so_luong_moi === false || $so_luong_moi === null) {
-            $loi = 'Thông tin điều chỉnh kho không hợp lệ.';
-        } elseif ($so_luong_moi < 0) {
-            $loi = 'Số lượng tồn kho không được âm.';
-        } else {
+            $id = isset($_POST['id']) && is_scalar($_POST['id'])
+                ? filter_var($_POST['id'], FILTER_VALIDATE_INT)
+                : false;
 
-            $stmt = $conn->prepare(
-                "SELECT id, ten_san_pham, so_luong
-                 FROM san_pham
-                 WHERE id = ?
-                 LIMIT 1"
-            );
+            $so_luong_moi = isset($_POST['so_luong_moi'])
+                && is_scalar($_POST['so_luong_moi'])
+                ? filter_var($_POST['so_luong_moi'], FILTER_VALIDATE_INT)
+                : false;
 
-            $stmt->bind_param("i", $id);
-            $stmt->execute();
+            if (
+                $id === false || $id <= 0 ||
+                $so_luong_moi === false || $so_luong_moi < 0
+            ) {
+                $loi = 'Thông tin điều chỉnh kho không hợp lệ.';
 
-            $result = $stmt->get_result();
-            $product = $result->fetch_assoc();
-
-            if (!$product) {
-                $loi = 'Không tìm thấy sản phẩm.';
             } else {
 
-                $stmt = $conn->prepare(
-                    "UPDATE san_pham
-                     SET so_luong = ?
-                     WHERE id = ?"
-                );
+                $da_bat_dau_giao_dich = false;
 
-                $stmt->bind_param("ii", $so_luong_moi, $id);
+                try {
+                    // Bắt đầu giao dịch
+                    $conn->begin_transaction();
+                    $da_bat_dau_giao_dich = true;
 
-                if ($stmt->execute()) {
-                    header("Location: inventory.php?msg=updated");
-                    exit;
-                } else {
-                    $loi = 'Không thể cập nhật tồn kho.';
+                    // Khóa sản phẩm để tránh cập nhật đồng thời
+                    $stmt = $conn->prepare(
+                        "SELECT id, ten_san_pham, so_luong
+                         FROM san_pham
+                         WHERE id = ?
+                         FOR UPDATE"
+                    );
+
+                    $stmt->bind_param("i", $id);
+                    $stmt->execute();
+
+                    $product = $stmt->get_result()->fetch_assoc();
+                    $stmt->close();
+
+                    if (!$product) {
+                        throw new Exception('Không tìm thấy sản phẩm.');
+                    }
+
+                    // Lấy tồn kho cũ từ sản phẩm đã khóa
+$so_luong_cu = (int)$product['so_luong'];
+
+// Tính chênh lệch tăng hoặc giảm
+$chenh_lech = $so_luong_moi - $so_luong_cu;
+
+// Cập nhật tồn kho
+$stmt = $conn->prepare(
+    "UPDATE san_pham
+     SET so_luong = ?
+     WHERE id = ?"
+);
+
+$stmt->bind_param(
+    "ii",
+    $so_luong_moi,
+    $id
+);
+
+$stmt->execute();
+$stmt->close();
+
+// Kiểm tra ghi chú
+$ghi_chu = isset($_POST['ghi_chu']) && is_string($_POST['ghi_chu'])
+    ? trim($_POST['ghi_chu'])
+    : '';
+
+if ($ghi_chu === '' || mb_strlen($ghi_chu, 'UTF-8') > 500) {
+    throw new Exception('Vui lòng nhập lý do điều chỉnh, tối đa 500 ký tự.');
+}
+
+// Lấy số lượng cũ
+$so_luong_cu = (int)$product['so_luong'];
+
+// Tính chênh lệch
+$chenh_lech = $so_luong_moi - $so_luong_cu;
+
+// Cập nhật tồn kho
+$stmt = $conn->prepare(
+    "UPDATE san_pham
+     SET so_luong = ?
+     WHERE id = ?"
+);
+
+$stmt->bind_param("ii", $so_luong_moi, $id);
+$stmt->execute();
+$stmt->close();
+
+// Lấy người thực hiện
+$nguoi_thuc_hien_id = isset($_SESSION['nguoi_dung_id'])
+    ? (int)$_SESSION['nguoi_dung_id']
+    : null;
+
+// Lưu lịch sử
+$ten_san_pham = $product['ten_san_pham'];
+
+$stmt = $conn->prepare(
+    "INSERT INTO lich_su_kho (
+        san_pham_id,
+        ten_san_pham,
+        so_luong_cu,
+        so_luong_moi,
+        chenh_lech,
+        ghi_chu,
+        nguoi_thuc_hien_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)"
+);
+
+$stmt->bind_param(
+    "isiiisi",
+    $id,
+    $ten_san_pham,
+    $so_luong_cu,
+    $so_luong_moi,
+    $chenh_lech,
+    $ghi_chu,
+    $nguoi_thuc_hien_id
+);
+
+$stmt->execute();
+$stmt->close();
+
+// Hoàn tất cả hai thao tác
+$conn->commit();
+$da_bat_dau_giao_dich = false;
+
+header("Location: inventory.php?msg=updated");
+exit;
+
+                } catch (Throwable $ex) {
+
+                    if ($da_bat_dau_giao_dich) {
+                        $conn->rollback();
+                    }
+
+                    $loi = 'Không thể điều chỉnh tồn kho: ' . $ex->getMessage();
                 }
             }
         }
@@ -94,8 +199,13 @@ if (isset($_GET['msg']) && $_GET['msg'] === 'updated') {
 /* =========================
    TÌM KIẾM VÀ LỌC
 ========================= */
-$keyword = trim($_GET['keyword'] ?? '');
-$filter = $_GET['filter'] ?? '';
+$keyword = isset($_GET['keyword']) && is_string($_GET['keyword'])
+    ? trim($_GET['keyword'])
+    : '';
+
+$filter = isset($_GET['filter']) && is_string($_GET['filter'])
+    ? $_GET['filter']
+    : '';
 
 $sql = "SELECT * FROM san_pham WHERE 1=1";
 
@@ -507,17 +617,15 @@ body {
 
                         <td>
 
-                            <button type="button"
-                                    class="btn btn-warning btn-sm"
-                                    onclick="openStockModal(
-                                        <?= (int)$product['id'] ?>,
-                                        '<?= h($product['ten_san_pham']) ?>',
-                                        <?= $stock ?>
-                                    )">
-
-                                Điều chỉnh
-
-                            </button>
+                            <button
+    type="button"
+    class="btn btn-warning btn-sm btn-adjust-stock"
+    data-id="<?= (int)$product['id'] ?>"
+    data-name="<?= h($product['ten_san_pham']) ?>"
+    data-stock="<?= $stock ?>"
+>
+    Điều chỉnh
+</button>
 
                         </td>
 
@@ -627,14 +735,28 @@ body {
 
                     </div>
 
-                    <div class="alert alert-info">
+                    <div class="mb-3">
+    <label class="form-label">
+        Lý do điều chỉnh kho
+    </label>
 
-                        <small>
-                            Nhập số lượng tồn kho thực tế sau khi kiểm kê.
-                            Đây là số lượng mới, không phải số lượng nhập thêm.
-                        </small>
+    <textarea
+        name="ghi_chu"
+        class="form-control"
+        rows="3"
+        maxlength="500"
+        required
+        placeholder="Ví dụ: Kiểm kê kho, hàng hư hỏng, nhập bổ sung..."
+    ></textarea>
+</div>
 
-                    </div>
+<div class="alert alert-info">
+    <small>
+        Nhập số lượng tồn kho thực tế sau khi kiểm kê.
+        Đây là số lượng mới, không phải số lượng nhập thêm.
+        Vui lòng ghi rõ lý do điều chỉnh.
+    </small>
+</div>/
 
                 </div>
 
@@ -664,24 +786,26 @@ body {
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
+document.querySelectorAll('.btn-adjust-stock').forEach(function(button) {
 
-function openStockModal(id, name, stock) {
+    button.addEventListener('click', function() {
 
-    document.getElementById('stock_product_id').value = id;
+        const id = this.dataset.id;
+        const name = this.dataset.name;
+        const stock = this.dataset.stock;
 
-    document.getElementById('stock_product_name').value = name;
+        document.getElementById('stock_product_id').value = id;
+        document.getElementById('stock_product_name').value = name;
+        document.getElementById('stock_current').value = stock;
+        document.getElementById('stock_new').value = stock;
 
-    document.getElementById('stock_current').value = stock;
+        const modalElement = document.getElementById('stockModal');
+        const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
 
-    document.getElementById('stock_new').value = stock;
+        modal.show();
+    });
 
-    var modal = new bootstrap.Modal(
-        document.getElementById('stockModal')
-    );
-
-    modal.show();
-}
-
+});
 </script>
 
 </body>

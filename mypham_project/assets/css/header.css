@@ -1,0 +1,124 @@
+
+/* ==============================
+   HEADER - LUMI BEAUTY
+============================== */
+
+.main-header {
+    background: #ffffff;
+    border-bottom: 1px solid #f0e2e6;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.header-container {
+    max-width: 1200px;
+    margin: auto;
+    min-height: 78px;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+/* LOGO */
+.logo {
+    text-decoration: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #bd7189;
+    font-weight: bold;
+}
+
+.logo-main {
+    font-size: 27px;
+    letter-spacing: 4px;
+}
+
+.logo-sub {
+    font-size: 11px;
+    letter-spacing: 5px;
+}
+
+/* MENU */
+.main-nav {
+    display: flex;
+    align-items: center;
+    gap: 25px;
+}
+
+.main-nav a,
+.header-actions a {
+    color: #493b3f;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.main-nav a:hover,
+.main-nav a.active {
+    color: #c46f8b;
+}
+
+/* NÚT CHỨC NĂNG */
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.header-cart,
+.header-account {
+    border: 1px solid #c98299;
+    border-radius: 20px;
+    padding: 9px 15px;
+}
+
+.header-cart {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.header-cart:hover,
+.header-account:hover {
+    background: #c98299;
+    color: white;
+}
+
+/* SỐ LƯỢNG GIỎ HÀNG */
+.cart-count {
+    min-width: 21px;
+    height: 21px;
+    padding: 0 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #bd7189;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: bold;
+}
+
+/* RESPONSIVE */
+@media (max-width: 1000px) {
+    .main-nav {
+        gap: 12px;
+    }
+}
+
+@media (max-width: 700px) {
+    .header-container {
+        flex-wrap: wrap;
+    }
+
+    .main-nav {
+        order: 3;
+        width: 100%;
+        overflow-x: auto;
+        padding: 10px 0;
+    }
+}

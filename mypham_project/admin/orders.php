@@ -33,20 +33,28 @@ $ten_trang_thai = [
     'da_huy' => 'Đã hủy'
 ];
 
+
 // XỬ LÝ CẬP NHẬT ĐƠN HÀNG
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    $id = (int)($_POST['don_hang_id'] ?? 0);
-    $trang_thai_moi = $_POST['trang_thai'] ?? '';
+    $id = isset($_POST['don_hang_id']) && is_scalar($_POST['don_hang_id'])
+        ? (int)$_POST['don_hang_id']
+        : 0;
+
+    $trang_thai_moi = isset($_POST['trang_thai']) && is_string($_POST['trang_thai'])
+        ? $_POST['trang_thai']
+        : '';
+
+    $csrfToken = isset($_POST['csrf_token']) && is_string($_POST['csrf_token'])
+        ? $_POST['csrf_token']
+        : '';
 
     if (
-        !isset($_POST['csrf_token']) ||
-        !hash_equals(
-            $_SESSION['csrf_admin_orders'],
-            $_POST['csrf_token']
-        )
+        $csrfToken === '' ||
+        !isset($_SESSION['csrf_admin_orders']) ||
+        !hash_equals($_SESSION['csrf_admin_orders'], $csrfToken)
     ) {
-        $thong_bao = 'Phiên làm việc không hợp lệ.';
+        $thong_bao = 'Phiên làm việc không hợp lệ. Vui lòng tải lại trang.';
         $loai_thong_bao = 'danger';
 
     } elseif (
@@ -58,10 +66,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
 
+        $da_bat_dau_giao_dich = false;
+
         try {
             $conn->begin_transaction();
+            $da_bat_dau_giao_dich = true;
 
-            // Khóa đơn hàng để tránh xử lý đồng thời
+            // 1. Khóa đơn hàng để tránh hai nhân viên xử lý cùng lúc
             $stmt = $conn->prepare(
                 "SELECT id, trang_thai, kho_da_xu_ly
                  FROM don_hang
@@ -80,7 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $trang_thai_cu = $dh['trang_thai'];
+            $kho_da_xu_ly = (int)$dh['kho_da_xu_ly'];
 
+            // 2. Không cho phép cập nhật đơn đã kết thúc
             if (
                 $trang_thai_cu === 'hoan_thanh' ||
                 $trang_thai_cu === 'da_huy'
@@ -90,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
             }
 
-            // Kiểm tra luồng trạng thái
+            // 3. Kiểm tra luồng chuyển trạng thái
             $luong_hop_le = [
                 'cho_xac_nhan' => [
                     'da_xac_nhan',
@@ -113,28 +126,122 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 )
             ) {
                 throw new Exception(
-                    'Không thể chuyển sang trạng thái này.'
+                    'Không thể chuyển từ trạng thái hiện tại sang trạng thái đã chọn.'
                 );
             }
 
-            // Nếu hủy đơn, hoàn lại kho đúng một lần
+            // 4. Khi xác nhận đơn: kiểm tra và trừ kho
+            if (
+                $trang_thai_moi === 'da_xac_nhan' &&
+                $kho_da_xu_ly === 0
+            ) {
+
+                $stmt = $conn->prepare(
+                    "SELECT san_pham_id, so_luong
+                     FROM chi_tiet_don_hang
+                     WHERE don_hang_id = ?
+                     FOR UPDATE"
+                );
+
+                $stmt->bind_param("i", $id);
+                $stmt->execute();
+
+                $chi_tiet = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+                $stmt->close();
+
+                if (empty($chi_tiet)) {
+                    throw new Exception(
+                        'Đơn hàng không có sản phẩm để xử lý.'
+                    );
+                }
+
+                foreach ($chi_tiet as $ct) {
+
+                    $san_pham_id = (int)$ct['san_pham_id'];
+                    $so_luong = (int)$ct['so_luong'];
+
+                    if ($san_pham_id <= 0 || $so_luong <= 0) {
+                        throw new Exception(
+                            'Chi tiết sản phẩm trong đơn hàng không hợp lệ.'
+                        );
+                    }
+
+                    // Khóa sản phẩm và kiểm tra tồn kho
+                    $stmt = $conn->prepare(
+                        "SELECT so_luong
+                         FROM san_pham
+                         WHERE id = ?
+                         FOR UPDATE"
+                    );
+
+                    $stmt->bind_param("i", $san_pham_id);
+                    $stmt->execute();
+
+                    $san_pham = $stmt->get_result()->fetch_assoc();
+                    $stmt->close();
+
+                    if (!$san_pham) {
+                        throw new Exception(
+                            'Không tìm thấy sản phẩm có mã #' . $san_pham_id
+                        );
+                    }
+
+                    if ((int)$san_pham['so_luong'] < $so_luong) {
+                        throw new Exception(
+                            'Sản phẩm #' . $san_pham_id .
+                            ' không đủ số lượng trong kho.'
+                        );
+                    }
+
+                    // Trừ kho, đồng thời kiểm tra điều kiện tồn kho
+                    $stmt = $conn->prepare(
+                        "UPDATE san_pham
+                         SET so_luong = so_luong - ?
+                         WHERE id = ?
+                         AND so_luong >= ?"
+                    );
+
+                    $stmt->bind_param(
+                        "iii",
+                        $so_luong,
+                        $san_pham_id,
+                        $so_luong
+                    );
+
+                    $stmt->execute();
+
+                    if ($stmt->affected_rows !== 1) {
+                        $stmt->close();
+
+                        throw new Exception(
+                            'Không thể cập nhật tồn kho sản phẩm #' .
+                            $san_pham_id
+                        );
+                    }
+
+                    $stmt->close();
+                }
+
+                // Đánh dấu kho đã được xử lý
+                $kho_da_xu_ly = 1;
+            }
+
+            // 5. Khi hủy đơn: hoàn kho nếu trước đó đã trừ kho
             if ($trang_thai_moi === 'da_huy') {
 
-                if ((int)$dh['kho_da_xu_ly'] === 1) {
+                if ($kho_da_xu_ly === 1) {
 
                     $stmt = $conn->prepare(
                         "SELECT san_pham_id, so_luong
                          FROM chi_tiet_don_hang
-                         WHERE don_hang_id = ?"
+                         WHERE don_hang_id = ?
+                         FOR UPDATE"
                     );
 
                     $stmt->bind_param("i", $id);
                     $stmt->execute();
 
-                    $chi_tiet = $stmt->get_result()->fetch_all(
-                        MYSQLI_ASSOC
-                    );
-
+                    $chi_tiet = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
                     $stmt->close();
 
                     foreach ($chi_tiet as $ct) {
@@ -142,32 +249,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $san_pham_id = (int)$ct['san_pham_id'];
                         $so_luong = (int)$ct['so_luong'];
 
-                        if ($san_pham_id > 0) {
-
-                            $stmt = $conn->prepare(
-                                "UPDATE san_pham
-                                 SET so_luong = so_luong + ?
-                                 WHERE id = ?"
+                        if ($san_pham_id <= 0 || $so_luong <= 0) {
+                            throw new Exception(
+                                'Chi tiết sản phẩm không hợp lệ khi hoàn kho.'
                             );
+                        }
 
-                            $stmt->bind_param(
-                                "ii",
-                                $so_luong,
+                        $stmt = $conn->prepare(
+                            "UPDATE san_pham
+                             SET so_luong = so_luong + ?
+                             WHERE id = ?"
+                        );
+
+                        $stmt->bind_param(
+                            "ii",
+                            $so_luong,
+                            $san_pham_id
+                        );
+
+                        $stmt->execute();
+
+                        if ($stmt->affected_rows !== 1) {
+                            $stmt->close();
+
+                            throw new Exception(
+                                'Không thể hoàn kho sản phẩm #' .
                                 $san_pham_id
                             );
-
-                            $stmt->execute();
-                            $stmt->close();
                         }
+
+                        $stmt->close();
                     }
                 }
 
+                // Đánh dấu kho không còn được giữ cho đơn này
                 $kho_da_xu_ly = 0;
-
-            } else {
-                $kho_da_xu_ly = (int)$dh['kho_da_xu_ly'];
             }
 
+            // 6. Cập nhật trạng thái và tình trạng xử lý kho
             $stmt = $conn->prepare(
                 "UPDATE don_hang
                  SET trang_thai = ?,
@@ -185,13 +304,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             $stmt->close();
 
+            // 7. Hoàn tất toàn bộ giao dịch
             $conn->commit();
+            $da_bat_dau_giao_dich = false;
 
-            $thong_bao = 'Cập nhật đơn hàng thành công.';
+            $thong_bao = 'Cập nhật đơn hàng và tồn kho thành công.';
+            $loai_thong_bao = 'success';
 
         } catch (Throwable $ex) {
 
-            $conn->rollback();
+            if ($da_bat_dau_giao_dich) {
+                $conn->rollback();
+            }
 
             $thong_bao = $ex->getMessage();
             $loai_thong_bao = 'danger';
@@ -200,8 +324,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // TÌM KIẾM VÀ LỌC ĐƠN HÀNG
-$tu_khoa = trim($_GET['tu_khoa'] ?? '');
-$loc_trang_thai = $_GET['trang_thai'] ?? '';
+$tu_khoa = isset($_GET['tu_khoa']) && is_string($_GET['tu_khoa'])
+    ? trim($_GET['tu_khoa'])
+    : '';
+
+$loc_trang_thai = isset($_GET['trang_thai']) && is_string($_GET['trang_thai'])
+    ? $_GET['trang_thai']
+    : '';
 
 $sql = "SELECT *
         FROM don_hang

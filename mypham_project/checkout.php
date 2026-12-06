@@ -154,10 +154,14 @@ if (
     ($_POST['form_action'] ?? '') === 'place_order'
 ) {
 
-    if (!hash_equals(
+    if (
+    !isset($_POST['csrf_token']) ||
+    !is_string($_POST['csrf_token']) ||
+    !hash_equals(
         $_SESSION['csrf_checkout'],
-        $_POST['csrf_token'] ?? ''
-    )) {
+        $_POST['csrf_token']
+    )
+) {
         $error = 'Phiên làm việc hết hạn. Vui lòng tải lại trang.';
 
     } elseif ($userId <= 0) {
@@ -165,13 +169,40 @@ if (
 
     } else {
 
-        $name = trim($_POST['ho_ten'] ?? '');
-        $phone = trim($_POST['so_dien_thoai'] ?? '');
-        $address = trim($_POST['dia_chi'] ?? '');
-        $payment = $_POST['payment'] ?? 'COD';
+        // Chỉ nhận dữ liệu dạng chuỗi để tránh lỗi khi dữ liệu POST không hợp lệ.
+        $name = isset($_POST['ho_ten']) && is_string($_POST['ho_ten'])
+            ? trim($_POST['ho_ten']) : '';
+
+        $phone = isset($_POST['so_dien_thoai']) && is_string($_POST['so_dien_thoai'])
+            ? trim($_POST['so_dien_thoai']) : '';
+
+        $address = isset($_POST['dia_chi']) && is_string($_POST['dia_chi'])
+            ? trim($_POST['dia_chi']) : '';
+
+        $payment = isset($_POST['payment']) && is_string($_POST['payment'])
+            ? $_POST['payment'] : '';
+
+        $nameLength = function_exists('mb_strlen')
+            ? mb_strlen($name, 'UTF-8') : strlen($name);
+
+        $addressLength = function_exists('mb_strlen')
+            ? mb_strlen($address, 'UTF-8') : strlen($address);
+
+        // Chỉ cho phép ký tự thường gặp trong số điện thoại.
+        $phoneDigits = preg_replace('/\D+/', '', $phone);
 
         if ($name === '' || $phone === '' || $address === '') {
             $error = 'Vui lòng nhập đầy đủ thông tin nhận hàng.';
+
+        } elseif ($nameLength > 100 || $addressLength > 500) {
+            $error = 'Họ tên tối đa 100 ký tự và địa chỉ tối đa 500 ký tự.';
+
+        } elseif (
+            !preg_match('/^[0-9+\s().-]+$/', $phone) ||
+            strlen($phoneDigits) < 9 ||
+            strlen($phoneDigits) > 15
+        ) {
+            $error = 'Số điện thoại không đúng định dạng. Vui lòng kiểm tra lại.';
 
         } elseif (!in_array(
             $payment,
@@ -309,10 +340,14 @@ if (
     ($_POST['form_action'] ?? '') === 'send_review'
 ) {
 
-    if (!hash_equals(
+    if (
+    !isset($_POST['csrf_token']) ||
+    !is_string($_POST['csrf_token']) ||
+    !hash_equals(
         $_SESSION['csrf_review'],
-        $_POST['csrf_token'] ?? ''
-    )) {
+        $_POST['csrf_token']
+    )
+) {
         $error = 'Phiên đánh giá không hợp lệ.';
 
     } elseif ($userId <= 0) {
@@ -629,20 +664,7 @@ body {
 
 <body>
 
-<nav class="navbar py-3">
-    <div class="container">
-        <a class="navbar-brand brand" href="index.php">
-            LUMI BEAUTY
-        </a>
-
-        <a class="text-decoration-none"
-           style="color:var(--pink)"
-           href="cart.php">
-            <i class="bi bi-arrow-left"></i>
-            Quay lại giỏ hàng
-        </a>
-    </div>
-</nav>
+<?php include __DIR__ . '/includes/header.php'; ?>
 
 <main class="container wrap">
 
@@ -696,7 +718,7 @@ body {
 
     <?php if ($userId <= 0): ?>
         <div class="alert alert-warning">
-            Bạn cần <a href="login.php">đăng nhập</a>
+            Bạn cần <a href="dang_nhap.php">đăng nhập</a>
             trước khi xác nhận đặt hàng.
         </div>
     <?php endif; ?>
@@ -730,7 +752,7 @@ body {
                             <img
                                 src="<?= e(
                                     !empty($p['hinh_anh'])
-                                    ? 'assets/images/'.$p['hinh_anh']
+                                    ? 'assets/images/'.basename($p['hinh_anh'])
                                     : 'https://placehold.co/180x180/fff0f6/a91e62?text=LUMI'
                                 ) ?>"
                                 alt="<?= e($p['ten_san_pham']) ?>"
@@ -808,6 +830,7 @@ body {
                         <input
                             class="form-control"
                             name="ho_ten"
+                            maxlength="100"
                             required
                             value="<?= e($_SESSION['ho_ten'] ?? '') ?>"
                             placeholder="Nhập họ và tên"
@@ -823,8 +846,9 @@ body {
                             class="form-control"
                             name="so_dien_thoai"
                             type="tel"
+                            maxlength="20"
                             required
-                            pattern="[0-9+ .-]{9,15}"
+                            pattern="[0-9+ .()\-]{9,20}"
                             placeholder="Nhập số điện thoại"
                         >
                     </div>
@@ -838,6 +862,7 @@ body {
                             class="form-control"
                             name="dia_chi"
                             rows="3"
+                            maxlength="500"
                             required
                             placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố"
                         ></textarea>

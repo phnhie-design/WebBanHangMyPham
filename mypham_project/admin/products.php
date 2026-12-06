@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int)($_POST['id'] ?? 0);
         $trang_thai = $_POST['trang_thai'] ?? '';
 
-        if ($id <= 0 || !in_array($trang_thai, ['hoat_dong', 'an'], true)) {
+        if ($id <= 0 || !in_array($trang_thai, ['dang_ban', 'an'], true)) {
             $loi = 'Thông tin thao tác không hợp lệ.';
         } else {
 
@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $so_luong = trim($_POST['so_luong'] ?? '');
         $mo_ta = trim($_POST['mo_ta'] ?? '');
         $hinh_anh = trim($_POST['hinh_anh'] ?? '');
-        $trang_thai = $_POST['trang_thai'] ?? 'hoat_dong';
+        $trang_thai = $_POST['trang_thai'] ?? 'dang_ban';
 
         if ($ten_san_pham === '') {
             $loi = 'Vui lòng nhập tên sản phẩm.';
@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             || (int)$so_luong < 0
         ) {
             $loi = 'Số lượng phải là số nguyên không âm.';
-        } elseif (!in_array($trang_thai, ['hoat_dong', 'an'], true)) {
+        } elseif (!in_array($trang_thai, ['dang_ban', 'an'], true)) {
             $loi = 'Trạng thái sản phẩm không hợp lệ.';
         } else {
 
@@ -110,26 +110,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         $stmt = $conn->prepare(
                             "UPDATE san_pham
-                             SET ten_san_pham = ?,
-                                 danh_muc_id = ?,
-                                 gia = ?,
-                                 so_luong = ?,
-                                 mo_ta = ?,
-                                 hinh_anh = ?,
-                                 trang_thai = ?
-                             WHERE id = ?"
+ SET ten_san_pham = ?,
+     danh_muc_id = ?,
+     gia = ?,
+     mo_ta = ?,
+     hinh_anh = ?,
+     trang_thai = ?
+ WHERE id = ?"
                         );
 
                         if ($stmt) {
                             $gia_value = (float)$gia;
-                            $so_luong_value = (int)$so_luong;
 
                             $stmt->bind_param(
                                 'sidisssi',
                                 $ten_san_pham,
                                 $danh_muc_id,
                                 $gia_value,
-                                $so_luong_value,
                                 $mo_ta,
                                 $hinh_anh,
                                 $trang_thai,
@@ -1061,6 +1058,7 @@ textarea.form-control{
                                step="1"
                                required
                                placeholder="Nhập số lượng"
+                               <?= $san_pham_sua ? 'readonly' : '' ?>
                                value="<?= h($san_pham_sua['so_luong'] ?? '0') ?>">
 
                     </div>
@@ -1103,28 +1101,18 @@ textarea.form-control{
                         </label>
 
                         <select name="trang_thai" class="form-select">
+    <option value="dang_ban"
+        <?= (($san_pham_sua['trang_thai'] ?? 'dang_ban') === 'dang_ban')
+            ? 'selected' : '' ?>>
+        Đang kinh doanh
+    </option>
 
-                            <option value="hoat_dong"
-                                <?= (
-                                    ($san_pham_sua['trang_thai'] ?? 'hoat_dong')
-                                    === 'hoat_dong'
-                                ) ? 'selected' : '' ?>>
-
-                                Đang hiển thị
-
-                            </option>
-
-                            <option value="an"
-                                <?= (
-                                    ($san_pham_sua['trang_thai'] ?? '')
-                                    === 'an'
-                                ) ? 'selected' : '' ?>>
-
-                                Đang ẩn
-
-                            </option>
-
-                        </select>
+    <option value="an"
+        <?= (($san_pham_sua['trang_thai'] ?? '') === 'an')
+            ? 'selected' : '' ?>>
+        Đang ẩn
+    </option>
+</select>
 
                     </div>
 
@@ -1273,7 +1261,7 @@ textarea.form-control{
 
                                 <td>
 
-                                    <?php if ($row['trang_thai'] === 'hoat_dong'): ?>
+                                    <?php if ($row['trang_thai'] === 'dang_ban'): ?>
 
                                         <span class="status-pill status-on">
                                             <i class="bi bi-check-circle-fill"></i>
@@ -1319,7 +1307,7 @@ textarea.form-control{
                                                    name="id"
                                                    value="<?= (int)$row['id'] ?>">
 
-                                            <?php if ($row['trang_thai'] === 'hoat_dong'): ?>
+                                            <?php if ($row['trang_thai'] === 'dang_ban'): ?>
 
                                                 <input type="hidden"
                                                        name="trang_thai"
@@ -1338,7 +1326,7 @@ textarea.form-control{
 
                                                 <input type="hidden"
                                                        name="trang_thai"
-                                                       value="hoat_dong">
+                                                       value="dang_ban">
 
                                                 <button type="submit"
                                                         class="action-btn"

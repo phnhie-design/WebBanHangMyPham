@@ -31,21 +31,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (
         !isset($_POST['csrf']) ||
+        !is_string($_POST['csrf']) ||
         !hash_equals($csrf, $_POST['csrf'])
     ) {
         $error = 'Phiên làm việc không hợp lệ. Vui lòng tải lại trang.';
     } else {
 
-        $action = $_POST['action'] ?? '';
+        $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
 
         // =============================
         // THÊM DANH MỤC
         // =============================
         if ($action === 'add') {
 
-            $ten_danh_muc = trim($_POST['ten_danh_muc'] ?? '');
-            $mo_ta = trim($_POST['mo_ta'] ?? '');
-            $trang_thai = $_POST['trang_thai'] ?? 'hoat_dong';
+            $ten_danh_muc = isset($_POST['ten_danh_muc']) && is_string($_POST['ten_danh_muc']) ? trim($_POST['ten_danh_muc']) : '';
+            $mo_ta = isset($_POST['mo_ta']) && is_string($_POST['mo_ta']) ? trim($_POST['mo_ta']) : '';
+            $trang_thai = isset($_POST['trang_thai']) && is_string($_POST['trang_thai']) ? $_POST['trang_thai'] : 'hoat_dong';
 
             if ($ten_danh_muc === '') {
                 $error = 'Tên danh mục không được để trống.';
@@ -107,9 +108,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         elseif ($action === 'edit') {
 
             $id = (int)($_POST['id'] ?? 0);
-            $ten_danh_muc = trim($_POST['ten_danh_muc'] ?? '');
-            $mo_ta = trim($_POST['mo_ta'] ?? '');
-            $trang_thai = $_POST['trang_thai'] ?? '';
+            $ten_danh_muc = isset($_POST['ten_danh_muc']) && is_string($_POST['ten_danh_muc']) ? trim($_POST['ten_danh_muc']) : '';
+            $mo_ta = isset($_POST['mo_ta']) && is_string($_POST['mo_ta']) ? trim($_POST['mo_ta']) : '';
+            $trang_thai = isset($_POST['trang_thai']) && is_string($_POST['trang_thai']) ? $_POST['trang_thai'] : '';
 
             if ($id <= 0 || $ten_danh_muc === '') {
                 $error = 'Thông tin danh mục không hợp lệ.';
@@ -232,7 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // =============================
 // TÌM KIẾM DANH MỤC
 // =============================
-$keyword = trim($_GET['keyword'] ?? '');
+$keyword = isset($_GET['keyword']) && is_string($_GET['keyword']) ? trim($_GET['keyword']) : '';
 
 $sql = "
     SELECT
@@ -299,377 +300,137 @@ $hidden_categories = (int)$result->fetch_assoc()['total'];
 
     <title>Quản lý danh mục - LUMI BEAUTY</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-          rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
     <style>
-
-        body {
-            background: #fff5f8;
-            font-family: Arial, sans-serif;
-        }
-
-        .sidebar {
-            min-height: 100vh;
-            background: #8e244d;
-            color: white;
-        }
-
-        .sidebar h4 {
-            text-align: center;
-            padding: 20px 10px;
-            font-weight: bold;
-        }
-
-        .sidebar a {
-            display: block;
-            padding: 12px 20px;
-            color: white;
-            text-decoration: none;
-        }
-
-        .sidebar a:hover,
-        .sidebar a.active {
-            background: #b83b68;
-        }
-
-        .main-content {
-            padding: 25px;
-        }
-
-        .page-title {
-            color: #8e244d;
-            font-weight: bold;
-        }
-
-        .stat-card {
-            background: white;
-            border: none;
-            border-radius: 15px;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
-            height: 100%;
-        }
-
-        .stat-card h3 {
-            color: #8e244d;
-            font-weight: bold;
-        }
-
-        .table-card {
-            background: white;
-            border-radius: 15px;
-            padding: 20px;
-            box-shadow: 0 3px 12px rgba(0,0,0,0.06);
-        }
-
-        .btn-pink {
-            background: #8e244d;
-            color: white;
-            border: none;
-        }
-
-        .btn-pink:hover {
-            background: #b83b68;
-            color: white;
-        }
-
-        @media(max-width: 768px) {
-            .sidebar {
-                min-height: auto;
-            }
-        }
-
+:root{--lumi:#8e244d;--lumi-dark:#70203f;--lumi-mid:#b83b68;--lumi-soft:#f8e8ef;--page:#fff7fa;--ink:#33252c;--muted:#887982;--line:#f0e3e9;--shadow:0 8px 26px rgba(112,32,63,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--ink);font-size:14px}
+.admin-shell{min-height:100vh}.sidebar{width:258px;position:fixed;inset:0 auto 0 0;background:linear-gradient(180deg,#792141 0%,#651a38 100%);padding:25px 17px;color:#fff;z-index:1000;overflow-y:auto;box-shadow:5px 0 22px rgba(71,15,37,.10)}
+.brand{padding:5px 10px 25px;text-align:center;border-bottom:1px solid rgba(255,255,255,.16);margin-bottom:22px}.brand-name{font-family:Georgia,serif;font-size:25px;font-weight:700;letter-spacing:2px}.brand-sub{display:block;font-size:10px;letter-spacing:3px;color:#f0cbd9;margin-top:5px}
+.nav-caption{font-size:10px;text-transform:uppercase;letter-spacing:1.8px;color:#e7b9ca;padding:10px 12px 8px;font-weight:700}.side-link{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:10px;color:#f9edf2;text-decoration:none;font-size:13px;margin:4px 0;transition:.2s}.side-link i{font-size:17px;width:20px;text-align:center}.side-link:hover,.side-link.active{background:rgba(255,255,255,.16);color:#fff}.side-link.active{box-shadow:inset 3px 0 #f2c5d6}.side-bottom{border-top:1px solid rgba(255,255,255,.16);margin-top:22px;padding-top:15px}
+.main-area{margin-left:258px;min-height:100vh;padding:30px 34px 40px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}.eyebrow{font-size:11px;color:var(--lumi-mid);font-weight:700;letter-spacing:2px;text-transform:uppercase}.page-title{font-family:Georgia,serif;font-size:30px;color:var(--lumi-dark);font-weight:700;margin:5px 0 4px}.page-subtitle{font-size:13px;color:var(--muted);margin:0}
+.section-label{font-size:14px;font-weight:700;color:var(--lumi-dark);margin:0}.section-hint{font-size:11px;color:var(--muted);margin-top:4px}.stat-card,.panel,.table-card{background:#fff;border:1px solid rgba(240,227,233,.8);border-radius:16px;box-shadow:var(--shadow)}.stat-card{padding:20px;height:100%;position:relative;overflow:hidden}.stat-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.stat-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--lumi-soft);color:var(--lumi);font-size:19px}.stat-label{font-size:12px;color:var(--muted);font-weight:600}.stat-card h6{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:12px}.stat-value,.stat-card h3{font-size:27px;line-height:1.2;font-weight:700;color:var(--lumi-dark);margin:0 0 7px}.stat-note{font-size:11px;color:#9a8a92}.stat-card:after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;background:rgba(184,59,104,.045);right:-28px;bottom:-35px}
+.table-card{padding:21px;margin-bottom:18px}.table-card h5{font-size:14px;font-weight:700;color:var(--lumi-dark)}.table{font-size:12px;margin-bottom:0}.table thead th{background:#fbf0f4;color:#7a2949;border:0;font-size:11px;font-weight:700;padding:12px;white-space:nowrap}.table tbody td{padding:12px;border-color:#f4eaf0;color:#55464d;vertical-align:middle}.table tbody tr:last-child td{border-bottom:0}.table-hover tbody tr:hover{background:#fff9fb}
+.form-control,.form-select{border:1px solid #ead8e1;border-radius:9px;font-size:13px;padding:10px 12px;color:var(--ink)}.form-control:focus,.form-select:focus{border-color:#c77a98;box-shadow:0 0 0 .2rem rgba(142,36,77,.10)}.btn{border-radius:9px;font-size:12px;font-weight:700;padding:9px 13px}.btn-pink{background:var(--lumi);color:#fff;border:1px solid var(--lumi)}.btn-pink:hover{background:var(--lumi-mid);border-color:var(--lumi-mid);color:#fff}.btn-warning{background:#fff1d8;border-color:#f5dfb5;color:#936516}.btn-danger{background:#fdebed;border-color:#f8d4d9;color:#bd3546}.btn-success{background:#e8f6ee;border-color:#ccebd8;color:#25834f}.btn-outline-secondary{border-color:#e5d7de;color:#776a72}.badge{font-size:10px;padding:6px 9px;border-radius:30px}
+.modal-content{border:0;border-radius:16px;box-shadow:0 18px 50px rgba(71,15,37,.18);overflow:hidden}.modal-header{background:#fbf0f4;border-bottom:1px solid var(--line);padding:18px 22px}.modal-title{font-family:Georgia,serif;color:var(--lumi-dark);font-weight:700;font-size:19px}.modal-body{padding:22px}.modal-footer{border-top:1px solid var(--line);padding:15px 22px}.form-label{font-size:12px;font-weight:700;color:#6e4355}.alert{border-radius:12px;font-size:13px}
+.mobile-menu{display:none;border:1px solid var(--line);background:#fff;color:var(--lumi);border-radius:10px;padding:8px 11px}.sidebar-backdrop{display:none}
+@media(max-width:991.98px){.sidebar{transform:translateX(-100%);transition:transform .25s}.sidebar.show{transform:translateX(0)}.main-area{margin-left:0;padding:24px}.mobile-menu{display:inline-flex}.sidebar-backdrop.show{display:block;position:fixed;inset:0;background:rgba(35,15,25,.38);z-index:999}}
+@media(max-width:575.98px){.main-area{padding:18px 14px 28px}.topbar{align-items:flex-start}.page-title{font-size:25px}.stat-card{padding:16px}.stat-value,.stat-card h3{font-size:23px}.table-card{padding:15px}.table-card .row form{flex-wrap:wrap}.table-card .row form .form-control{min-width:150px}}
     </style>
 
 </head>
 
 <body>
 
-<div class="container-fluid">
+<div class="admin-shell">
+    <aside class="sidebar" id="adminSidebar">
+        <div class="brand"><div class="brand-name">LUMI BEAUTY</div><span class="brand-sub">ADMINISTRATION</span></div>
+        <div class="nav-caption">Tổng quan</div>
+        <a class="side-link" href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+        <div class="nav-caption mt-3">Quản lý hệ thống</div>
+        <a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a>
+        <a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
+        <a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a>
+        <a class="side-link active" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a>
+        <a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
+        <a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
+        <a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
+        <a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
+        <?php if (isset($_SESSION['vai_tro']) && $_SESSION['vai_tro'] === 'quan_tri'): ?>
+            <a class="side-link" href="accounts.php"><i class="bi bi-person-lock"></i>Quản lý tài khoản</a>
+        <?php endif; ?>
+        <div class="side-bottom">
+            <a class="side-link" href="../index.php" target="_blank"><i class="bi bi-globe2"></i>Xem website</a>
+            <a class="side-link" href="logout.php"><i class="bi bi-box-arrow-right"></i>Đăng xuất</a>
+        </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <div class="row">
+    <main class="main-area">
+        <header class="topbar">
+            <div class="d-flex align-items-start gap-3">
+                <button class="mobile-menu" id="menuToggle" aria-label="Mở menu"><i class="bi bi-list fs-5"></i></button>
+                <div>
+                    <div class="eyebrow">Lumi Beauty · Admin panel</div>
+                    <h1 class="page-title">Quản lý danh mục</h1>
+                    <p class="page-subtitle">Quản lý danh mục và trạng thái hiển thị sản phẩm</p>
+                </div>
+            </div>
+            <div class="date-chip"><i class="bi bi-calendar3 me-2"></i><?= date('d/m/Y') ?></div>
+        </header>
 
-        <!-- SIDEBAR -->
-        <div class="col-md-2 sidebar p-0">
+        <?php if ($error !== ''): ?>
+            <div class="alert alert-danger"><?= cat_escape($error) ?></div>
+        <?php endif; ?>
 
-            <h4>LUMI BEAUTY</h4>
-
-            <a href="dashboard.php">Dashboard</a>
-
-            <a href="customers.php">Quản lý khách hàng</a>
-
-            <a href="products.php">Quản lý sản phẩm</a>
-
-            <a href="orders.php">Quản lý đơn hàng</a>
-
-            <a href="inventory.php">Quản lý kho</a>
-
-            <a href="categories.php" class="active">
-                Quản lý danh mục
-            </a>
-
-            <a href="promotions.php">Quản lý khuyến mãi</a>
-
-            <a href="reports.php">Báo cáo thống kê</a>
-
-            <?php if (isset($_SESSION['vai_tro']) &&
-                      $_SESSION['vai_tro'] === 'quan_tri'): ?>
-
-                <a href="accounts.php">Quản lý tài khoản</a>
-
-            <?php endif; ?>
-
-            <a href="logout.php">Đăng xuất</a>
-
+        <div class="row g-3 mb-4">
+            <div class="col-md-4"><div class="card stat-card p-3"><h6>Tổng danh mục</h6><h3><?= number_format($total_categories) ?></h3></div></div>
+            <div class="col-md-4"><div class="card stat-card p-3"><h6>Đang hoạt động</h6><h3><?= number_format($active_categories) ?></h3></div></div>
+            <div class="col-md-4"><div class="card stat-card p-3"><h6>Đang ẩn</h6><h3><?= number_format($hidden_categories) ?></h3></div></div>
         </div>
 
-        <!-- MAIN CONTENT -->
-        <div class="col-md-10 main-content">
-
-            <h2 class="page-title mb-4">
-                Quản lý danh mục sản phẩm
-            </h2>
-
-            <?php if ($error !== ''): ?>
-
-                <div class="alert alert-danger">
-                    <?= cat_escape($error) ?>
+        <div class="table-card mb-4">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-8">
+                    <form method="GET" class="d-flex gap-2">
+                        <input type="text" name="keyword" class="form-control" placeholder="Nhập tên danh mục..." value="<?= cat_escape($keyword) ?>">
+                        <button class="btn btn-pink"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+                        <a href="categories.php" class="btn btn-outline-secondary">Làm mới</a>
+                    </form>
                 </div>
-
-            <?php endif; ?>
-
-            <!-- THỐNG KÊ -->
-            <div class="row g-3 mb-4">
-
-                <div class="col-md-4">
-
-                    <div class="card stat-card p-3">
-
-                        <h6>Tổng danh mục</h6>
-
-                        <h3>
-                            <?= number_format($total_categories) ?>
-                        </h3>
-
-                    </div>
-
+                <div class="col-md-4 text-md-end">
+                    <button class="btn btn-pink" data-bs-toggle="modal" data-bs-target="#addModal"><i class="bi bi-plus-lg me-1"></i>Thêm danh mục</button>
                 </div>
-
-                <div class="col-md-4">
-
-                    <div class="card stat-card p-3">
-
-                        <h6>Đang hoạt động</h6>
-
-                        <h3>
-                            <?= number_format($active_categories) ?>
-                        </h3>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-4">
-
-                    <div class="card stat-card p-3">
-
-                        <h6>Đang ẩn</h6>
-
-                        <h3>
-                            <?= number_format($hidden_categories) ?>
-                        </h3>
-
-                    </div>
-
-                </div>
-
             </div>
+        </div>
 
-            <!-- TÌM KIẾM -->
-            <div class="table-card mb-4">
-
-                <div class="row g-3 align-items-center">
-
-                    <div class="col-md-8">
-
-                        <form method="GET"
-                              class="d-flex gap-2">
-
-                            <input type="text"
-                                   name="keyword"
-                                   class="form-control"
-                                   placeholder="Nhập tên danh mục..."
-                                   value="<?= cat_escape($keyword) ?>">
-
-                            <button class="btn btn-pink">
-                                Tìm kiếm
-                            </button>
-
-                            <a href="categories.php"
-                               class="btn btn-outline-secondary">
-                                Làm mới
-                            </a>
-
-                        </form>
-
-                    </div>
-
-                    <div class="col-md-4 text-md-end">
-
-                        <button class="btn btn-pink"
-                                data-bs-toggle="modal"
-                                data-bs-target="#addModal">
-
-                            + Thêm danh mục
-
-                        </button>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <!-- DANH SÁCH -->
-            <div class="table-card">
-
-                <h5 class="mb-3">
-                    Danh sách danh mục
-                </h5>
-
-                <div class="table-responsive">
-
-                    <table class="table table-hover align-middle">
-
-                        <thead class="table-light">
-
+        <div class="table-card">
+            <h5 class="mb-3">Danh sách danh mục</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>ID</th><th>Tên danh mục</th><th>Mô tả</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                    <tbody>
+                    <?php if ($categories->num_rows > 0): ?>
+                        <?php while ($category = $categories->fetch_assoc()): ?>
                             <tr>
-
-                                <th>ID</th>
-
-                                <th>Tên danh mục</th>
-
-                                <th>Mô tả</th>
-
-                                <th>Trạng thái</th>
-
-                                <th>Thao tác</th>
-
-                            </tr>
-
-                        </thead>
-
-                        <tbody>
-
-                        <?php if ($categories->num_rows > 0): ?>
-
-                            <?php while ($category = $categories->fetch_assoc()): ?>
-
-                                <tr>
-
-                                    <td>
-                                        <?= (int)$category['id'] ?>
-                                    </td>
-
-                                    <td>
-                                        <?= cat_escape($category['ten_danh_muc']) ?>
-                                    </td>
-
-                                    <td>
-                                        <?= cat_escape($category['mo_ta']) ?>
-                                    </td>
-
-                                    <td>
-
-                                        <?php if ($category['trang_thai'] === 'hoat_dong'): ?>
-
-                                            <span class="badge bg-success">
-                                                Hoạt động
-                                            </span>
-
-                                        <?php else: ?>
-
-                                            <span class="badge bg-secondary">
-                                                Đang ẩn
-                                            </span>
-
-                                        <?php endif; ?>
-
-                                    </td>
-
-                                    <td>
-
-                                        <button
-                                            class="btn btn-sm btn-warning mb-1"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#editModal"
-                                            data-id="<?= (int)$category['id'] ?>"
-                                            data-name="<?= cat_escape($category['ten_danh_muc']) ?>"
-                                            data-description="<?= cat_escape($category['mo_ta']) ?>"
-                                            data-status="<?= cat_escape($category['trang_thai']) ?>"
-                                        >
-
-                                            Sửa
-
-                                        </button>
-
-                                        <form method="POST"
-                                              class="d-inline"
-                                              onsubmit="return confirm('Bạn có chắc muốn thay đổi trạng thái danh mục này?')">
-
-                                            <input type="hidden"
-                                                   name="csrf"
-                                                   value="<?= cat_escape($csrf) ?>">
-
-                                            <input type="hidden"
-                                                   name="action"
-                                                   value="toggle">
-
-                                            <input type="hidden"
-                                                   name="id"
-                                                   value="<?= (int)$category['id'] ?>">
-
-                                            <button class="btn btn-sm <?= $category['trang_thai'] === 'hoat_dong' ? 'btn-danger' : 'btn-success' ?>">
-
-                                                <?= $category['trang_thai'] === 'hoat_dong' ? 'Ẩn' : 'Hiện' ?>
-
-                                            </button>
-
-                                        </form>
-
-                                    </td>
-
-                                </tr>
-
-                            <?php endwhile; ?>
-
-                        <?php else: ?>
-
-                            <tr>
-
-                                <td colspan="5"
-                                    class="text-center">
-
-                                    Không tìm thấy danh mục.
-
+                                <td><?= (int)$category['id'] ?></td>
+                                <td class="fw-semibold"><?= cat_escape($category['ten_danh_muc']) ?></td>
+                                <td><?= cat_escape($category['mo_ta']) ?></td>
+                                <td>
+                                    <?php if ($category['trang_thai'] === 'hoat_dong'): ?>
+                                        <span class="badge bg-success">Hoạt động</span>
+                                    <?php else: ?>
+                                        <span class="badge bg-secondary">Đang ẩn</span>
+                                    <?php endif; ?>
                                 </td>
-
+                                <td>
+                                    <button class="btn btn-sm btn-warning mb-1" data-bs-toggle="modal" data-bs-target="#editModal"
+                                        data-id="<?= (int)$category['id'] ?>"
+                                        data-name="<?= cat_escape($category['ten_danh_muc']) ?>"
+                                        data-description="<?= cat_escape($category['mo_ta']) ?>"
+                                        data-status="<?= cat_escape($category['trang_thai']) ?>">
+                                        <i class="bi bi-pencil-square me-1"></i>Sửa
+                                    </button>
+                                    <form method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn thay đổi trạng thái danh mục này?')">
+                                        <input type="hidden" name="csrf" value="<?= cat_escape($csrf) ?>">
+                                        <input type="hidden" name="action" value="toggle">
+                                        <input type="hidden" name="id" value="<?= (int)$category['id'] ?>">
+                                        <button class="btn btn-sm <?= $category['trang_thai'] === 'hoat_dong' ? 'btn-danger' : 'btn-success' ?>">
+                                            <i class="bi <?= $category['trang_thai'] === 'hoat_dong' ? 'bi-eye-slash' : 'bi-eye' ?> me-1"></i><?= $category['trang_thai'] === 'hoat_dong' ? 'Ẩn' : 'Hiện' ?>
+                                        </button>
+                                    </form>
+                                </td>
                             </tr>
-
-                        <?php endif; ?>
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
+                        <?php endwhile; ?>
+                    <?php else: ?>
+                        <tr><td colspan="5" class="text-center py-4 text-muted">Không tìm thấy danh mục.</td></tr>
+                    <?php endif; ?>
+                    </tbody>
+                </table>
             </div>
-
         </div>
-
-    </div>
-
+    </main>
 </div>
 
 <!-- MODAL THÊM -->
@@ -921,6 +682,21 @@ editModal.addEventListener('show.bs.modal', function(event) {
 
 });
 
+</script>
+<script>
+const menuToggle = document.getElementById('menuToggle');
+const adminSidebar = document.getElementById('adminSidebar');
+const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+if (menuToggle && adminSidebar && sidebarBackdrop) {
+    menuToggle.addEventListener('click', () => {
+        adminSidebar.classList.toggle('show');
+        sidebarBackdrop.classList.toggle('show');
+    });
+    sidebarBackdrop.addEventListener('click', () => {
+        adminSidebar.classList.remove('show');
+        sidebarBackdrop.classList.remove('show');
+    });
+}
 </script>
 
 </body>

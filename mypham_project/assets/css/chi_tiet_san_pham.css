@@ -1,0 +1,458 @@
+
+.detail-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 30px 20px 60px;
+}
+
+.detail-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 25px;
+    font-size: 14px;
+}
+
+.detail-breadcrumb a {
+    color: #bd7189;
+    text-decoration: none;
+}
+
+.detail-breadcrumb strong {
+    color: #59464c;
+}
+
+.detail-alert {
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+}
+
+.detail-alert.success {
+    background: #eaf7ed;
+    color: #28643a;
+}
+
+.detail-alert.error {
+    background: #fff0f0;
+    color: #a43e3e;
+}
+
+.detail-alert a {
+    margin-left: 10px;
+    color: inherit;
+    font-weight: bold;
+}
+
+.detail-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 45px;
+    padding: 30px;
+    background: white;
+    border: 1px solid #f0e2e6;
+    border-radius: 14px;
+}
+
+.detail-image {
+    min-height: 450px;
+    background: #faf1f3;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.detail-image img {
+    width: 100%;
+    height: 100%;
+    min-height: 450px;
+    object-fit: contain;
+}
+
+.detail-no-image {
+    min-height: 450px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #a18b93;
+}
+
+.detail-category {
+    color: #bd7189;
+    font-size: 14px;
+    margin-bottom: 10px;
+}
+
+.detail-information h1 {
+    color: #654653;
+    font-size: 29px;
+    line-height: 1.4;
+    margin-bottom: 12px;
+}
+
+.detail-code {
+    color: #927c83;
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.detail-price {
+    color: #bd5578;
+    font-size: 27px;
+    font-weight: bold;
+    margin-bottom: 15px;
+}
+
+.detail-stock {
+    margin-bottom: 22px;
+}
+
+.in-stock {
+    color: #43844d;
+    font-weight: bold;
+}
+
+.out-stock {
+    color: #c34e4e;
+    font-weight: bold;
+}
+
+.detail-description,
+.detail-extra {
+    margin: 20px 0;
+    line-height: 1.7;
+    color: #715e65;
+}
+
+.detail-description h3,
+.detail-extra h3 {
+    color: #76515e;
+    font-size: 16px;
+    margin-bottom: 8px;
+}
+
+.detail-properties {
+    padding: 15px;
+    background: #fff7f8;
+    border-radius: 8px;
+    line-height: 2;
+    color: #715e65;
+    font-size: 14px;
+}
+
+.detail-cart-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+.detail-cart-form label {
+    font-weight: bold;
+    color: #71545e;
+}
+
+.detail-cart-form input {
+    width: 85px;
+    height: 43px;
+    padding: 8px;
+    border: 1px solid #e5d3d9;
+    border-radius: 7px;
+}
+
+.detail-add-cart {
+    min-height: 43px;
+    padding: 0 22px;
+    background: #bd7189;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.detail-add-cart:hover {
+    background: #a95c76;
+}
+
+.detail-add-cart:disabled {
+    background: #b9a9ae;
+    cursor: not-allowed;
+}
+
+.back-products {
+    display: inline-block;
+    margin-top: 22px;
+    color: #bd7189;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+@media (max-width: 800px) {
+    .detail-card {
+        grid-template-columns: 1fr;
+        gap: 25px;
+        padding: 18px;
+    }
+
+    .detail-image,
+    .detail-image img,
+    .detail-no-image {
+        min-height: 300px;
+    }
+
+    .detail-information h1 {
+        font-size: 23px;
+    }
+}
+
+/* =========================================
+   LUMI BEAUTY - KHU VỰC MUA HÀNG
+========================================= */
+
+.detail-cart-form {
+    margin-top: 25px;
+    padding: 20px;
+    background: #fff7fa;
+    border: 1px solid #f1dce5;
+    border-radius: 16px;
+}
+
+.detail-quantity {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.detail-quantity label {
+    color: #792b4c;
+    font-weight: 700;
+    font-size: 15px;
+}
+
+.detail-quantity input {
+    width: 100px;
+    height: 43px;
+    padding: 8px 12px;
+    border: 1px solid #e8cbd7;
+    border-radius: 10px;
+    background: white;
+    color: #792b4c;
+    font-weight: 600;
+    outline: none;
+}
+
+.detail-quantity input:focus {
+    border-color: #b64b78;
+    box-shadow: 0 0 0 3px rgba(182,75,120,.12);
+}
+
+.detail-action-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.detail-add-cart,
+.detail-buy-now {
+    min-height: 47px;
+    padding: 11px 15px;
+    border-radius: 11px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: .2s;
+}
+
+.detail-add-cart {
+    background: white;
+    color: #792b4c;
+    border: 1px solid #b64b78;
+}
+
+.detail-add-cart:hover {
+    background: #fff0f5;
+    transform: translateY(-2px);
+}
+
+.detail-buy-now {
+    background: linear-gradient(135deg, #c65d89, #873052);
+    color: white;
+    border: none;
+}
+
+.detail-buy-now:hover {
+    background: linear-gradient(135deg, #a83d6b, #722b49);
+    transform: translateY(-2px);
+}
+
+.detail-add-cart:disabled,
+.detail-buy-now:disabled {
+    background: #e5dfe2;
+    color: #93828b;
+    border: 1px solid #e5dfe2;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.back-products {
+    display: inline-block;
+    margin-top: 20px;
+    color: #792b4c;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.back-products:hover {
+    color: #b64b78;
+}
+
+/* Điện thoại */
+@media (max-width: 500px) {
+    .detail-action-buttons {
+        grid-template-columns: 1fr;
+    }
+
+    .detail-quantity {
+        justify-content: space-between;
+    }
+}
+
+/* =========================================
+   ĐỒNG BỘ HAI NÚT MUA HÀNG
+========================================= */
+
+.detail-cart-form .detail-action-buttons {
+    display: flex !important;
+    gap: 12px;
+    width: 100%;
+    margin-top: 15px;
+}
+
+.detail-cart-form .detail-action-buttons button {
+    flex: 1;
+    min-width: 0;
+    height: 50px;
+    padding: 0 15px;
+    border-radius: 12px !important;
+    font-family: "Segoe UI", Arial, sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    cursor: pointer;
+    transition: all .25s ease;
+    box-shadow: none !important;
+}
+
+/* Nút thêm vào giỏ */
+.detail-cart-form button.detail-add-cart {
+    background: #ffffff !important;
+    color: #792b4c !important;
+    border: 1px solid #b64b78 !important;
+}
+
+.detail-cart-form button.detail-add-cart:hover {
+    background: #fff0f5 !important;
+    transform: translateY(-2px);
+}
+
+/* Nút mua ngay */
+.detail-cart-form button.detail-buy-now {
+    background: linear-gradient(135deg, #c65d89, #873052) !important;
+    color: #ffffff !important;
+    border: 1px solid transparent !important;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.detail-cart-form button.detail-buy-now:hover {
+    background: linear-gradient(135deg, #a83d6b, #722b49) !important;
+    transform: translateY(-2px);
+}
+
+/* Khi hết hàng */
+.detail-cart-form .detail-action-buttons button:disabled {
+    background: #e5dfe2 !important;
+    color: #93828b !important;
+    border: 1px solid #e5dfe2 !important;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Điện thoại */
+@media (max-width: 500px) {
+    .detail-cart-form .detail-action-buttons {
+        flex-direction: column;
+    }
+
+    .detail-cart-form .detail-action-buttons button {
+        width: 100%;
+    }
+}
+button.detail-buy-now {
+    background: #873052 !important;
+    color: #ffffff !important;
+    border: 1px solid #873052 !important;
+    border-radius: 12px !important;
+    min-height: 50px !important;
+    padding: 0 15px !important;
+    font-family: "Segoe UI", Arial, sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    cursor: pointer;
+}
+
+/* FIX NUT MUA NGAY LUMI BEAUTY */
+
+.detail-cart-form .detail-action-buttons {
+    display: flex !important;
+    gap: 12px !important;
+    width: 100% !important;
+}
+
+.detail-cart-form .detail-action-buttons .detail-add-cart,
+.detail-cart-form .detail-action-buttons .detail-buy-now {
+    flex: 1 !important;
+    width: 50% !important;
+    height: 50px !important;
+    padding: 0 15px !important;
+    border-radius: 12px !important;
+    font-family: "Segoe UI", Arial, sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    box-shadow: none !important;
+}
+
+/* Them vao gio */
+.detail-cart-form .detail-add-cart {
+    background: #ffffff !important;
+    color: #792b4c !important;
+    border: 1px solid #b64b78 !important;
+}
+
+/* Mua ngay */
+.detail-cart-form .detail-buy-now {
+    background: linear-gradient(135deg, #c65d89, #873052) !important;
+    color: #ffffff !important;
+    border: 1px solid #873052 !important;
+}
+
+.detail-cart-form .detail-buy-now:hover {
+    background: linear-gradient(135deg, #a83d6b, #722b49) !important;
+}
+
+/* Responsive */
+@media (max-width: 500px) {
+    .detail-cart-form .detail-action-buttons {
+        flex-direction: column !important;
+    }
+
+    .detail-cart-form .detail-action-buttons button {
+        width: 100% !important;
+    }
+}
