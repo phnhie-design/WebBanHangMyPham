@@ -44,7 +44,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? $_POST['action']
             : '';
 
-        if ($action === 'adjust_stock') {
+        if ($action === 'create_slip') {
+            require_permission('inventory', 'edit');
+
+            $loai = $_POST['loai_phieu'] ?? '';
+            $id = filter_var($_POST['san_pham_id'] ?? null, FILTER_VALIDATE_INT);
+            $so_luong = filter_var($_POST['so_luong'] ?? null, FILTER_VALIDATE_INT);
+            $ghi_chu_phieu = trim((string)($_POST['ghi_chu'] ?? ''));
+
+            if (!in_array($loai, ['nhap', 'xuat'], true) || $id === false || $id <= 0 || $so_luong === false || $so_luong <= 0) {
+                $loi = 'Thông tin phiếu nhập/xuất không hợp lệ.';
+            } elseif ($ghi_chu_phieu === '' || mb_strlen($ghi_chu_phieu, 'UTF-8') > 500) {
+                $loi = 'Vui lòng nhập lý do nhập/xuất kho, tối đa 500 ký tự.';
+            } else {
+                $da_bat_dau_giao_dich = false;
+                try {
+                    $conn->begin_transaction();
+                    $da_bat_dau_giao_dich = true;
+
+                    $stmt = $conn->prepare("SELECT id, ten_san_pham, gia, so_luong FROM san_pham WHERE id = ? FOR UPDATE");
+                    $stmt->bind_param('i', $id);
+                    $stmt->execute();
+                    $product = $stmt->get_result()->fetch_assoc();
+                    $stmt->close();
+                    if (!$product) throw new Exception('Không tìm thấy sản phẩm.');
+
+                    $so_luong_cu = (int)$product['so_luong'];
+                    if ($loai === 'xuat' && $so_luong > $so_luong_cu) {
+                        throw new Exception('Số lượng xuất vượt quá tồn kho hiện tại (' . $so_luong_cu . ').');
+                    }
+                    $so_luong_moi = $loai === 'nhap' ? $so_luong_cu + $so_luong : $so_luong_cu - $so_luong;
+                    if ($so_luong_moi < 0) throw new Exception('Tồn kho không hợp lệ.');
+
+                    $nguoi_thuc_hien_id = (int)($_SESSION['nguoi_dung_id'] ?? 0);
+                    if ($nguoi_thuc_hien_id <= 0) throw new Exception('Không xác định được tài khoản thực hiện.');
+                    $ma_phieu = ($loai === 'nhap' ? 'PN' : 'PX') . date('YmdHis') . strtoupper(bin2hex(random_bytes(2)));
+
+                    $stmt = $conn->prepare("INSERT INTO phieu_kho (ma_phieu, loai_phieu, ghi_chu, nguoi_thuc_hien_id) VALUES (?, ?, ?, ?)");
+                    $stmt->bind_param('sssi', $ma_phieu, $loai, $ghi_chu_phieu, $nguoi_thuc_hien_id);
+                    $stmt->execute();
+                    $phieu_id = (int)$conn->insert_id;
+                    $stmt->close();
+
+                    $ten = $product['ten_san_pham'];
+                    $gia = (float)$product['gia'];
+                    $stmt = $conn->prepare("INSERT INTO chi_tiet_phieu_kho (phieu_kho_id, san_pham_id, ten_san_pham, so_luong, so_luong_cu, so_luong_moi, don_gia) VALUES (?, ?, ?, ?, ?, ?, ?)");
+                    $stmt->bind_param('iisiiid', $phieu_id, $id, $ten, $so_luong, $so_luong_cu, $so_luong_moi, $gia);
+                    $stmt->execute();
+                    $stmt->close();
+
+                    $stmt = $conn->prepare("UPDATE san_pham SET so_luong = ? WHERE id = ?");
+                    $stmt->bind_param('ii', $so_luong_moi, $id);
+                    $stmt->execute();
+                    $stmt->close();
+
+                    $ghi_chu_ls = ($loai === 'nhap' ? 'Phiếu nhập ' : 'Phiếu xuất ') . $ma_phieu . ' - ' . $ghi_chu_phieu;
+                    $stmt = $conn->prepare("INSERT INTO lich_su_kho (san_pham_id, ten_san_pham, so_luong_cu, so_luong_moi, chenh_lech, ghi_chu, nguoi_thuc_hien_id) VALUES (?, ?, ?, ?, ?, ?, ?)");
+                    $chenh_lech = $so_luong_moi - $so_luong_cu;
+                    $stmt->bind_param('isiiisi', $id, $ten, $so_luong_cu, $so_luong_moi, $chenh_lech, $ghi_chu_ls, $nguoi_thuc_hien_id);
+                    $stmt->execute();
+                    $stmt->close();
+
+                    $conn->commit();
+                    $da_bat_dau_giao_dich = false;
+                    header('Location: inventory.php?msg=slip_created&code=' . urlencode($ma_phieu));
+                    exit;
+                } catch (Throwable $ex) {
+                    if ($da_bat_dau_giao_dich) $conn->rollback();
+                    $loi = 'Không thể tạo phiếu kho: ' . $ex->getMessage();
+                }
+            }
+
+        } elseif ($action === 'adjust_stock') {
 
             require_permission('inventory', 'edit');
 
@@ -175,6 +246,8 @@ exit;
 ========================= */
 if (isset($_GET['msg']) && $_GET['msg'] === 'updated') {
     $thong_bao = 'Cập nhật tồn kho thành công.';
+} elseif (isset($_GET['msg']) && $_GET['msg'] === 'slip_created') {
+    $thong_bao = 'Tạo phiếu nhập/xuất kho thành công. Mã phiếu: ' . h($_GET['code'] ?? '');
 }
 
 /* =========================
@@ -590,7 +663,10 @@ textarea.form-control { min-height: 100px; }
 <!-- DANH SÁCH -->
 <section class="table-card inventory-card">
 
-    <div class="inventory-toolbar"><div><h2 class="section-title">Danh sách tồn kho</h2><div class="section-subtitle">Theo dõi số lượng và tình trạng từng sản phẩm</div></div></div>
+    <div class="inventory-toolbar">
+        <div><h2 class="section-title">Danh sách tồn kho</h2><div class="section-subtitle">Theo dõi số lượng và tình trạng từng sản phẩm</div></div>
+        <a href="inventory_slips.php" class="btn btn-lightline"><i class="bi bi-receipt-cutoff me-2"></i>Quản lý phiếu nhập / xuất</a>
+    </div>
 
     <!-- TÌM KIẾM -->
     <form method="GET"
@@ -651,7 +727,7 @@ textarea.form-control { min-height: 100px; }
                 <th>Giá</th>
                 <th>Tồn kho</th>
                 <th>Trạng thái kho</th>
-                <th>Điều chỉnh</th>
+                <th>Thao tác kho</th>
             </tr>
 
             </thead>
@@ -719,18 +795,12 @@ textarea.form-control { min-height: 100px; }
                         <td>
 
                             <?php if (has_permission('inventory', 'edit')): ?>
-                            <button
-    type="button"
-    class="btn btn-adjust-stock"
-    data-id="<?= (int)$product['id'] ?>"
-    data-name="<?= h($product['ten_san_pham']) ?>"
-    data-stock="<?= $stock ?>"
->
-    Điều chỉnh
-</button>
-                            <?php else: ?>
-                            <span class="text-muted small">Chỉ xem</span>
-                            <?php endif; ?>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <button type="button" class="btn btn-adjust-stock btn-slip" data-type="nhap" data-id="<?= (int)$product['id'] ?>" data-name="<?= h($product['ten_san_pham']) ?>" data-stock="<?= $stock ?>"><i class="bi bi-box-arrow-in-down me-1"></i>Nhập</button>
+                                    <button type="button" class="btn btn-adjust-stock btn-slip" data-type="xuat" data-id="<?= (int)$product['id'] ?>" data-name="<?= h($product['ten_san_pham']) ?>" data-stock="<?= $stock ?>"><i class="bi bi-box-arrow-up me-1"></i>Xuất</button>
+                                    <button type="button" class="btn btn-adjust-stock" data-id="<?= (int)$product['id'] ?>" data-name="<?= h($product['ten_san_pham']) ?>" data-stock="<?= $stock ?>"><i class="bi bi-sliders me-1"></i>Kiểm kê</button>
+                                </div>
+                            <?php else: ?><span class="text-muted small">Chỉ xem</span><?php endif; ?>
 
                         </td>
 
@@ -759,6 +829,31 @@ textarea.form-control { min-height: 100px; }
 </main>
 </div>
 </div>
+
+<?php if (has_permission('inventory', 'edit')): ?>
+<!-- MODAL LẬP PHIẾU NHẬP / XUẤT -->
+<div class="modal fade" id="slipModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="slipModalTitle">Lập phiếu kho</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <form method="POST">
+        <div class="modal-body">
+          <input type="hidden" name="csrf_token" value="<?= h($_SESSION['csrf_token']) ?>">
+          <input type="hidden" name="action" value="create_slip">
+          <input type="hidden" name="loai_phieu" id="slip_type">
+          <input type="hidden" name="san_pham_id" id="slip_product_id">
+          <div class="mb-3"><label class="form-label">Sản phẩm</label><input id="slip_product_name" class="form-control" readonly></div>
+          <div class="mb-3"><label class="form-label">Tồn kho hiện tại</label><input id="slip_current_stock" class="form-control" readonly></div>
+          <div class="mb-3"><label class="form-label">Số lượng <span class="text-danger">*</span></label><input type="number" name="so_luong" id="slip_quantity" class="form-control" min="1" required></div>
+          <div class="mb-3"><label class="form-label">Lý do / ghi chú <span class="text-danger">*</span></label><textarea name="ghi_chu" class="form-control" rows="3" maxlength="500" required placeholder="Ví dụ: Nhập hàng từ nhà cung cấp, xuất hàng hư hỏng..."></textarea></div>
+          <div class="alert alert-info mb-0"><small>Hệ thống tự tạo mã phiếu, lưu người lập, thời gian và số lượng tồn trước/sau khi giao dịch.</small></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button><button type="submit" class="btn btn-pink" id="slipSubmit">Tạo phiếu</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <?php if (has_permission('inventory', 'edit')): ?>
 <!-- MODAL ĐIỀU CHỈNH -->
@@ -911,6 +1006,21 @@ document.querySelectorAll('.btn-adjust-stock').forEach(function(button) {
         modal.show();
     });
 
+});
+
+document.querySelectorAll('.btn-slip').forEach(function(button) {
+    button.addEventListener('click', function() {
+        const type = this.dataset.type;
+        document.getElementById('slip_type').value = type;
+        document.getElementById('slip_product_id').value = this.dataset.id;
+        document.getElementById('slip_product_name').value = this.dataset.name;
+        document.getElementById('slip_current_stock').value = this.dataset.stock;
+        document.getElementById('slip_quantity').value = 1;
+        document.getElementById('slip_quantity').max = type === 'xuat' ? this.dataset.stock : '';
+        document.getElementById('slipModalTitle').textContent = type === 'nhap' ? 'Lập phiếu nhập kho' : 'Lập phiếu xuất kho';
+        document.getElementById('slipSubmit').textContent = type === 'nhap' ? 'Xác nhận nhập kho' : 'Xác nhận xuất kho';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('slipModal')).show();
+    });
 });
 </script>
 
