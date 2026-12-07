@@ -78,7 +78,7 @@ $trangKhuyenMai = $currentPage === 'promotions.php';
 $trangThuongHieu = $currentPage === 'brands.php';
 ?>
 
-<link rel="stylesheet" href="<?= headerE($baseUrl) ?>/assets/css/header.css?v=20261207-mega-fix">
+<link rel="stylesheet" href="<?= headerE($baseUrl) ?>/assets/css/header.css?v=20261207-mega-exact-2">
 
 <header id="lumi-site-header" class="lumi-header">
     <div class="lumi-header-top">

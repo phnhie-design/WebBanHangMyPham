@@ -405,103 +405,677 @@
 }
 
 
-/* FIX MEGA MENU: 5 CỘT DANH MỤC CHA/CON - 07/12/2026 */
-#lumi-site-header .lumi-mega-menu {
-    width: min(1390px, calc(100vw - 48px));
-    padding: 25px 30px 30px;
-    max-height: min(72vh, 650px);
-    overflow-y: auto;
-    border-radius: 20px;
+/* LUMI BEAUTY - MEGA MENU THUONG HIEU */
+#lumi-site-header .lumi-brand-dropdown { position: relative; }
+#lumi-site-header .lumi-brand-menu {
+    position:absolute; top:calc(100% + 12px); left:50%;
+    width:min(680px, calc(100vw - 36px)); padding:24px;
+    background:rgba(255,255,255,.98); border:1px solid #f0dce5;
+    border-radius:19px; box-shadow:0 18px 48px rgba(91,35,58,.15);
+    opacity:0; visibility:hidden; pointer-events:none;
+    transform:translate(-50%, 10px); transition:.2s ease; z-index:2100;
 }
-#lumi-site-header .lumi-mega-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    align-items: start;
-    gap: 22px;
+#lumi-site-header .lumi-brand-dropdown:hover .lumi-brand-menu,
+#lumi-site-header .lumi-brand-dropdown:focus-within .lumi-brand-menu {
+    opacity:1; visibility:visible; pointer-events:auto; transform:translate(-50%,0);
 }
-#lumi-site-header .lumi-mega-column {
-    min-width: 0;
-    padding: 4px 12px 10px;
-    border-right: 1px solid #f3e6ec;
+#lumi-site-header .lumi-brand-list {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;
+    max-height:340px; overflow:auto; padding:2px;
 }
-#lumi-site-header .lumi-mega-column:last-child { border-right: 0; }
-#lumi-site-header .lumi-mega-parent {
+#lumi-site-header .lumi-brand-item {
+    min-width:0; min-height:58px; display:flex!important; align-items:center;
+    gap:10px; padding:10px 12px; border:1px solid #f2e5eb;
+    border-radius:12px; color:#57404a!important; background:#fff;
+    font:600 13px 'Segoe UI',Arial,sans-serif!important; transition:.18s ease;
+}
+#lumi-site-header .lumi-brand-item:hover {
+    border-color:#dfabc1; background:#fff5f9; color:#8e244d!important;
+    transform:translateY(-2px); box-shadow:0 6px 15px rgba(142,36,77,.08);
+}
+#lumi-site-header .lumi-brand-monogram {
+    flex:0 0 34px; width:34px; height:34px; display:grid; place-items:center;
+    border-radius:50%; color:#8e244d; background:linear-gradient(135deg,#fbe8f0,#f5d3e1);
+    font:700 15px Georgia,serif;
+}
+#lumi-site-header .lumi-brand-arrow { margin-left:auto; color:#b83270; font-size:22px; }
+@media(max-width:800px) {
+    #lumi-site-header .lumi-brand-menu { position:fixed; top:auto; left:13px; right:13px; width:auto; max-height:65vh; overflow:auto; transform:translateY(10px); }
+    #lumi-site-header .lumi-brand-dropdown:hover .lumi-brand-menu,
+    #lumi-site-header .lumi-brand-dropdown:focus-within .lumi-brand-menu { transform:translateY(0); }
+    #lumi-site-header .lumi-brand-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:440px) { #lumi-site-header .lumi-brand-list { grid-template-columns:1fr; } }
+
+
+/* ==========================================================
+   LUMI BEAUTY - FIX MENU THUONG HIEU
+   Khung menu can giua, danh sach dang luoi, khong noi lien chu
+   ========================================================== */
+#lumi-site-header .lumi-nav-wrap {
+    position: relative !important;
+    z-index: 2200;
+}
+#lumi-site-header .lumi-nav {
+    position: relative !important;
+    overflow: visible !important;
+}
+#lumi-site-header .lumi-brand-dropdown {
+    position: static !important;
+}
+#lumi-site-header .lumi-brand-menu {
+    position: absolute !important;
+    top: calc(100% - 1px) !important;
+    left: 50% !important;
+    right: auto !important;
+    width: min(920px, calc(100vw - 48px)) !important;
+    max-height: min(520px, calc(100vh - 150px)) !important;
+    overflow: auto !important;
+    padding: 26px 30px 30px !important;
+    border: 1px solid #efd8e3 !important;
+    border-radius: 0 0 22px 22px !important;
+    background: #fff !important;
+    box-shadow: 0 22px 55px rgba(91, 35, 58, .17) !important;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate(-50%, 12px) !important;
+    transition: opacity .2s ease, transform .2s ease, visibility .2s ease !important;
+}
+#lumi-site-header .lumi-brand-dropdown:hover .lumi-brand-menu,
+#lumi-site-header .lumi-brand-dropdown:focus-within .lumi-brand-menu {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: translate(-50%, 0) !important;
+}
+#lumi-site-header .lumi-brand-menu .lumi-mega-heading {
     display: flex !important;
-    align-items: center;
-    gap: 9px;
-    min-height: 42px;
-    padding: 7px 0 12px !important;
-    color: #852449 !important;
-    font: 750 14px/1.4 "Segoe UI", Arial, sans-serif !important;
-    letter-spacing: .2px;
-    border-bottom: 1px solid #f1dfe7;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 18px !important;
+    padding: 0 0 18px !important;
+    margin: 0 0 20px !important;
+    border-bottom: 1px solid #f1e4ea !important;
 }
-#lumi-site-header .lumi-mega-parent:hover { color: #c02e73 !important; }
+#lumi-site-header .lumi-brand-menu .lumi-mega-heading > span {
+    color: #842448 !important;
+    font-size: 13px !important;
+    font-weight: 800 !important;
+    letter-spacing: 2px !important;
+}
+#lumi-site-header .lumi-brand-menu .lumi-mega-heading > a {
+    color: #ae356d !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    text-decoration: none !important;
+    white-space: nowrap;
+}
+#lumi-site-header .lumi-brand-list {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+}
+#lumi-site-header .lumi-brand-list .lumi-brand-item {
+    box-sizing: border-box !important;
+    display: flex !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 62px !important;
+    align-items: center !important;
+    gap: 12px !important;
+    margin: 0 !important;
+    padding: 11px 14px !important;
+    border: 1px solid #f0e1e8 !important;
+    border-radius: 14px !important;
+    background: linear-gradient(135deg, #fff 0%, #fff8fb 100%) !important;
+    color: #503943 !important;
+    font: 600 14px/1.35 "Segoe UI", Arial, sans-serif !important;
+    text-decoration: none !important;
+    white-space: normal !important;
+    transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease !important;
+}
+#lumi-site-header .lumi-brand-list .lumi-brand-item:hover {
+    border-color: #d99ab7 !important;
+    background: #fff1f7 !important;
+    color: #8e244d !important;
+    transform: translateY(-2px) !important;
+    box-shadow: 0 8px 18px rgba(142, 36, 77, .09) !important;
+}
+#lumi-site-header .lumi-brand-monogram {
+    display: inline-grid !important;
+    flex: 0 0 36px !important;
+    width: 36px !important;
+    height: 36px !important;
+    place-items: center !important;
+    border: 1px solid #f1d4e1 !important;
+    border-radius: 50% !important;
+    background: linear-gradient(135deg, #fbeaf1, #f4d3e1) !important;
+    color: #922b56 !important;
+    font: 700 16px Georgia, serif !important;
+}
+#lumi-site-header .lumi-brand-arrow {
+    flex: 0 0 auto !important;
+    margin-left: auto !important;
+    color: #b83270 !important;
+    font-size: 21px !important;
+    line-height: 1 !important;
+}
+@media (max-width: 800px) {
+    #lumi-site-header .lumi-brand-menu {
+        position: fixed !important;
+        top: 118px !important;
+        left: 12px !important;
+        right: 12px !important;
+        width: auto !important;
+        max-height: calc(100vh - 140px) !important;
+        padding: 20px !important;
+        border-radius: 18px !important;
+        transform: translateY(10px) !important;
+    }
+    #lumi-site-header .lumi-brand-dropdown:hover .lumi-brand-menu,
+    #lumi-site-header .lumi-brand-dropdown:focus-within .lumi-brand-menu {
+        transform: translateY(0) !important;
+    }
+    #lumi-site-header .lumi-brand-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+@media (max-width: 480px) {
+    #lumi-site-header .lumi-brand-menu .lumi-mega-heading {
+        align-items: flex-start !important;
+        flex-direction: column !important;
+    }
+    #lumi-site-header .lumi-brand-list {
+        grid-template-columns: 1fr !important;
+    }
+}
+
+/* ==========================================================
+   MENU CHINH - CANH THEO GIAO DIEN MAU
+   Dat o CUOI FILE de ghi de cac quy tac cu.
+   ========================================================== */
+#lumi-site-header .lumi-nav-wrap {
+    position: relative !important;
+    z-index: 2200;
+    background: #fff !important;
+    border-top: 1px solid #f1edf0 !important;
+    border-bottom: 1px solid #eee9ec !important;
+    box-shadow: none !important;
+}
+
+#lumi-site-header .lumi-nav {
+    width: min(100% - 48px, 1076px) !important;
+    min-height: 88px !important;
+    margin: 0 auto !important;
+    padding: 0 12px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: clamp(30px, 5.1vw, 68px) !important;
+    overflow: visible !important;
+}
+
+#lumi-site-header .lumi-nav > a,
+#lumi-site-header .lumi-nav .lumi-nav-dropdown-link {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-height: 88px !important;
+    margin: 0 !important;
+    padding: 0 2px !important;
+    color: #342d31 !important;
+    font: 700 18px/1.2 Georgia, "Times New Roman", serif !important;
+    white-space: nowrap !important;
+    text-decoration: none !important;
+    transition: color .18s ease !important;
+}
+
+#lumi-site-header .lumi-nav > a:hover,
+#lumi-site-header .lumi-nav > a.is-active,
+#lumi-site-header .lumi-nav .lumi-nav-dropdown-link:hover,
+#lumi-site-header .lumi-nav .lumi-nav-dropdown-link.is-active,
+#lumi-site-header .lumi-nav .lumi-nav-dropdown:hover > .lumi-nav-dropdown-link {
+    color: #b13d78 !important;
+}
+
+#lumi-site-header .lumi-nav > a.is-active::after,
+#lumi-site-header .lumi-nav .lumi-nav-dropdown-link.is-active::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 22px;
+    left: 0;
+    height: 3px;
+    border-radius: 3px;
+    background: #b13d78;
+}
+
+#lumi-site-header .lumi-nav-arrow {
+    margin-left: 5px !important;
+    color: #b13d78 !important;
+    font-size: 15px !important;
+    line-height: 1 !important;
+}
+
+#lumi-site-header .lumi-nav-dropdown {
+    min-height: 88px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+/* Giu menu danh muc/thuong hieu hoat dong, canh ngay duoi thanh dieu huong */
+#lumi-site-header .lumi-mega-menu,
+#lumi-site-header .lumi-brand-menu {
+    top: 100% !important;
+}
+
+/* Tablet va dien thoai */
+@media (max-width: 800px) {
+    #lumi-site-header .lumi-nav {
+        width: calc(100% - 26px) !important;
+        min-height: 68px !important;
+        justify-content: flex-start !important;
+        gap: 30px !important;
+        overflow-x: auto !important;
+        overflow-y: visible !important;
+        scrollbar-width: thin;
+    }
+
+    #lumi-site-header .lumi-nav > a,
+    #lumi-site-header .lumi-nav .lumi-nav-dropdown-link,
+    #lumi-site-header .lumi-nav-dropdown {
+        min-height: 68px !important;
+        font-size: 16px !important;
+    }
+
+    #lumi-site-header .lumi-nav > a.is-active::after,
+    #lumi-site-header .lumi-nav .lumi-nav-dropdown-link.is-active::after {
+        bottom: 14px;
+    }
+}
+
+@media (max-width: 480px) {
+    #lumi-site-header .lumi-nav {
+        gap: 24px !important;
+    }
+
+    #lumi-site-header .lumi-nav > a,
+    #lumi-site-header .lumi-nav .lumi-nav-dropdown-link {
+        font-size: 15px !important;
+    }
+}
+
+/* ==========================================================
+   FIX MEGA MENU SAN PHAM - GON NHU HINH MAU
+   ========================================================== */
+#lumi-site-header .lumi-nav-dropdown {
+    position: static !important;
+}
+
+#lumi-site-header .lumi-mega-menu {
+    position: absolute !important;
+    top: calc(100% - 1px) !important;
+    left: 50% !important;
+    right: auto !important;
+    width: min(1125px, calc(100vw - 28px)) !important;
+    max-height: min(430px, calc(100vh - 135px)) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 24px 29px 25px !important;
+    border: 1px solid #eadde3 !important;
+    border-radius: 17px !important;
+    background: #fff !important;
+    box-shadow: 0 12px 32px rgba(67, 35, 49, .12) !important;
+    transform: translate(-50%, 10px) !important;
+}
+
+#lumi-site-header .lumi-nav-dropdown:hover .lumi-mega-menu,
+#lumi-site-header .lumi-nav-dropdown:focus-within .lumi-mega-menu {
+    transform: translate(-50%, 0) !important;
+}
+
+/* An phan tieu de lon de menu giong mau gon */
+#lumi-site-header .lumi-mega-heading {
+    display: none !important;
+}
+
+#lumi-site-header .lumi-mega-grid {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    align-items: start !important;
+    gap: 22px !important;
+    width: 100% !important;
+}
+
+#lumi-site-header .lumi-mega-column {
+    display: block !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+#lumi-site-header .lumi-mega-parent {
+    display: block !important;
+    min-height: 30px !important;
+    margin: 0 0 12px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #a52c67 !important;
+    font: 800 14px/1.35 "Segoe UI", Arial, sans-serif !important;
+    letter-spacing: .35px !important;
+    text-transform: uppercase !important;
+    text-decoration: none !important;
+    overflow-wrap: anywhere !important;
+}
+
+#lumi-site-header .lumi-mega-parent:hover {
+    color: #7f204b !important;
+}
+
 #lumi-site-header .lumi-mega-parent-icon {
-    display: inline-flex;
-    flex: 0 0 25px;
-    width: 25px;
-    height: 25px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: #fbeaf1;
-    color: #b83270;
+    display: none !important;
 }
+
 #lumi-site-header .lumi-mega-children {
     display: flex !important;
     flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 3px;
-    margin: 11px 0 0 !important;
+    gap: 0 !important;
+    margin: 0 !important;
     padding: 0 !important;
     list-style: none !important;
 }
+
 #lumi-site-header .lumi-mega-children li {
     display: block !important;
-    width: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+
+#lumi-site-header .lumi-mega-children li::marker {
+    content: "" !important;
+}
+
+#lumi-site-header .lumi-mega-children a {
+    display: block !important;
+    padding: 7px 0 !important;
+    margin: 0 !important;
+    color: #756b70 !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    font: 400 14px/1.45 "Segoe UI", Arial, sans-serif !important;
+    text-decoration: none !important;
+    overflow-wrap: anywhere !important;
+    transition: color .16s ease, padding-left .16s ease !important;
+}
+
+#lumi-site-header .lumi-mega-children a:hover {
+    padding-left: 4px !important;
+    color: #a52c67 !important;
+}
+
+#lumi-site-header .lumi-mega-no-child {
+    margin: 0 !important;
+    padding: 5px 0 !important;
+    color: #81767c !important;
+    font: 400 14px/1.5 "Segoe UI", Arial, sans-serif !important;
+}
+
+/* Neu co 4 nhom danh muc, van can deu va khong keo gian chieu cao */
+@media (max-width: 1050px) {
+    #lumi-site-header .lumi-mega-menu {
+        width: min(940px, calc(100vw - 28px)) !important;
+        padding: 22px !important;
+    }
+
+    #lumi-site-header .lumi-mega-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+        gap: 18px !important;
+    }
+}
+
+@media (max-width: 800px) {
+    #lumi-site-header .lumi-mega-menu {
+        position: fixed !important;
+        top: 78px !important;
+        left: 14px !important;
+        right: 14px !important;
+        width: auto !important;
+        max-height: calc(100vh - 100px) !important;
+        padding: 20px !important;
+        transform: translateY(10px) !important;
+    }
+
+    #lumi-site-header .lumi-nav-dropdown:hover .lumi-mega-menu,
+    #lumi-site-header .lumi-nav-dropdown:focus-within .lumi-mega-menu {
+        transform: translateY(0) !important;
+    }
+
+    #lumi-site-header .lumi-mega-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 18px 22px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    #lumi-site-header .lumi-mega-grid {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 15px !important;
+    }
+
+    #lumi-site-header .lumi-mega-parent {
+        font-size: 12px !important;
+    }
+
+    #lumi-site-header .lumi-mega-children a,
+    #lumi-site-header .lumi-mega-no-child {
+        font-size: 13px !important;
+    }
+}
+
+/* ==========================================================
+   MEGA MENU SAN PHAM - CANH THEO HINH MAU 2
+   Cac selector duoi day khop truc tiep voi markup trong header.php
+   ========================================================== */
+
+/* Dat menu theo chieu rong cua thanh header, khong theo rieng item dropdown */
+#lumi-site-header .lumi-nav-wrap {
+    position: relative !important;
+    z-index: 2500 !important;
+    overflow: visible !important;
+}
+
+#lumi-site-header .lumi-nav {
+    overflow: visible !important;
+}
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) {
+    position: static !important;
+}
+
+/* Hop menu trang, gon, can giua nhu hinh mau */
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) > .lumi-mega-menu {
+    position: absolute !important;
+    top: 100% !important;
+    left: 50% !important;
+    right: auto !important;
+    z-index: 2600 !important;
+    display: block !important;
+    width: min(1125px, calc(100vw - 28px)) !important;
+    max-height: min(430px, calc(100vh - 112px)) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    padding: 27px 29px 25px !important;
+    margin: 0 !important;
+    border: 1px solid #eadde3 !important;
+    border-radius: 17px !important;
+    background: #fff !important;
+    box-shadow: 0 12px 32px rgba(67, 35, 49, .12) !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: translate(-50%, 8px) !important;
+    transition: opacity .18s ease, transform .18s ease, visibility .18s ease !important;
+}
+
+/* Mo menu khi hover/focus, giu nguyen chuc nang */
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown):hover > .lumi-mega-menu,
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown):focus-within > .lumi-mega-menu {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: translate(-50%, 0) !important;
+}
+
+/* An dong tieu de "Kham pha san pham" de giong hinh 2 */
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-heading {
+    display: none !important;
+}
+
+/* Nam cot danh muc, can deu nhu mau */
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-grid {
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    align-items: start !important;
+    gap: 24px !important;
+    width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
 }
-#lumi-site-header .lumi-mega-children li a {
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-column {
     display: block !important;
-    width: 100%;
-    padding: 8px 9px !important;
-    border-radius: 8px;
-    color: #65515a !important;
-    font: 400 13px/1.45 "Segoe UI", Arial, sans-serif !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
 }
-#lumi-site-header .lumi-mega-children li a:hover {
-    background: #fff2f7;
-    color: #a91e62 !important;
-    padding-left: 13px !important;
+
+/* Tieu de nhom: chu in hoa dam, mau hong tim */
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-parent {
+    display: block !important;
+    min-height: 31px !important;
+    margin: 0 0 11px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: #a52c67 !important;
+    font: 800 14px/1.4 "Segoe UI", Arial, sans-serif !important;
+    letter-spacing: .35px !important;
+    text-transform: uppercase !important;
+    text-decoration: none !important;
+    overflow-wrap: anywhere !important;
 }
-#lumi-site-header .lumi-mega-no-child {
-    margin: 12px 0 0;
-    color: #9b8991;
-    font-size: 12px;
-    line-height: 1.5;
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-parent:hover {
+    color: #7f204b !important;
 }
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-parent-icon {
+    display: none !important;
+}
+
+/* Danh sach san pham con: gon, khong dau cham */
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-children {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-children li {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-children li::marker {
+    content: "" !important;
+}
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-children a {
+    display: block !important;
+    margin: 0 !important;
+    padding: 7px 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: #756b70 !important;
+    font: 400 14px/1.45 "Segoe UI", Arial, sans-serif !important;
+    text-decoration: none !important;
+    overflow-wrap: anywhere !important;
+    transition: color .16s ease, padding-left .16s ease !important;
+}
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-children a:hover {
+    padding-left: 4px !important;
+    color: #a52c67 !important;
+}
+
+#lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-no-child {
+    margin: 0 !important;
+    padding: 4px 0 !important;
+    color: #81767c !important;
+    font: 400 14px/1.5 "Segoe UI", Arial, sans-serif !important;
+}
+
+/* Tablet */
 @media (max-width: 1050px) {
-    #lumi-site-header .lumi-mega-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    #lumi-site-header .lumi-mega-column:nth-child(3n) { border-right: 0; }
-}
-@media (max-width: 800px) {
-    #lumi-site-header .lumi-mega-menu {
-        top: 100%;
-        left: 12px;
-        right: 12px;
-        width: auto;
-        max-height: 68vh;
-        padding: 18px;
-        transform: translateY(10px);
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) > .lumi-mega-menu {
+        width: min(940px, calc(100vw - 28px)) !important;
+        padding: 23px !important;
     }
-    #lumi-site-header .lumi-mega-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    #lumi-site-header .lumi-mega-column { border-right: 0; border-bottom: 1px solid #f3e6ec; padding: 4px 5px 12px; }
+
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 20px !important;
+    }
 }
-@media (max-width: 440px) {
-    #lumi-site-header .lumi-mega-grid { grid-template-columns: 1fr; }
-    #lumi-site-header .lumi-mega-heading { align-items: flex-start; flex-direction: column; }
+
+/* Mobile: menu chuyen thanh hop cuon, khong tran man hinh */
+@media (max-width: 800px) {
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) > .lumi-mega-menu {
+        position: fixed !important;
+        top: 78px !important;
+        left: 14px !important;
+        right: 14px !important;
+        width: auto !important;
+        max-height: calc(100vh - 96px) !important;
+        padding: 20px !important;
+        transform: translateY(8px) !important;
+    }
+
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown):hover > .lumi-mega-menu,
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown):focus-within > .lumi-mega-menu {
+        transform: translateY(0) !important;
+    }
+
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 17px 22px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-parent {
+        font-size: 12px !important;
+    }
+
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-children a,
+    #lumi-site-header .lumi-nav-dropdown:not(.lumi-brand-dropdown) .lumi-mega-no-child {
+        font-size: 13px !important;
+    }
 }

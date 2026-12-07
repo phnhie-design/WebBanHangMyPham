@@ -1,7 +1,10 @@
 <?php
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 require_once __DIR__ . '/../includes/db.php';
-if (isset($conn) && $conn instanceof mysqli) $conn->set_charset('utf8mb4');
+$dbReady = isset($conn) && $conn instanceof mysqli;
+if ($dbReady) {
+    $conn->set_charset('utf8mb4');
+}
 
 if (!function_exists('contactE')) {
     function contactE($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); }
@@ -9,7 +12,8 @@ if (!function_exists('contactE')) {
 if (empty($_SESSION['csrf_contact'])) $_SESSION['csrf_contact'] = bin2hex(random_bytes(32));
 
 // Lưu yêu cầu liên hệ độc lập, không phụ thuộc cấu trúc bảng người dùng hiện tại.
-$conn->query("CREATE TABLE IF NOT EXISTS lien_he_khach_hang (
+if ($dbReady) {
+    $conn->query("CREATE TABLE IF NOT EXISTS lien_he_khach_hang (
     id INT AUTO_INCREMENT PRIMARY KEY,
     ho_ten VARCHAR(120) NOT NULL,
     email VARCHAR(190) NOT NULL,
@@ -21,12 +25,17 @@ $conn->query("CREATE TABLE IF NOT EXISTS lien_he_khach_hang (
     INDEX idx_lienhe_email (email),
     INDEX idx_lienhe_trangthai (trang_thai)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+}
 
 $contactSuccess = '';
 $contactError = '';
 $old = ['ho_ten'=>'', 'email'=>'', 'so_dien_thoai'=>'', 'chu_de'=>'', 'noi_dung'=>''];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (!$dbReady) {
+    $contactError = 'Chưa thể kết nối cơ sở dữ liệu. Vui lòng kiểm tra includes/db.php và thử lại.';
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $dbReady) {
     foreach ($old as $key => $value) {
         $old[$key] = isset($_POST[$key]) && is_string($_POST[$key]) ? trim($_POST[$key]) : '';
     }
@@ -67,6 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liên hệ | LUMI BEAUTY</title>
+<link rel="stylesheet" href="../assets/css/header.css?v=20261207-reference-menu">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <style>
