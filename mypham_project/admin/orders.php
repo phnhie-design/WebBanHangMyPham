@@ -2,6 +2,9 @@
 <?php
 require_once __DIR__ . '/auth.php';
 
+// Chỉ tài khoản có quyền xem đơn hàng mới được truy cập trang này.
+require_permission('orders', 'view');
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
@@ -65,6 +68,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $loai_thong_bao = 'danger';
 
     } else {
+
+        // Nhân viên được cập nhật tiến độ nhưng không được hủy đơn.
+        // Quản lý và quản trị viên có thêm quyền hủy đơn.
+        if ($trang_thai_moi === 'da_huy') {
+            require_permission('orders', 'cancel');
+        } else {
+            require_permission('orders', 'update_status');
+        }
 
         $da_bat_dau_giao_dich = false;
 
@@ -612,15 +623,31 @@ textarea.form-control { min-height: 100px; }
    <div class="sidebar-section">TỔNG QUAN</div>
    <a href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
    <div class="sidebar-section">QUẢN LÝ HỆ THỐNG</div>
+   <?php if (has_permission('accounts', 'view')): ?>
    <a href="staff.php"><i class="bi bi-person-gear"></i><span>Quản lý nhân sự</span></a>
+   <?php endif; ?>
+   <?php if (has_permission('customers', 'view')): ?>
    <a href="customers.php"><i class="bi bi-people"></i><span>Quản lý khách hàng</span></a>
+   <?php endif; ?>
+   <?php if (has_permission('products', 'view')): ?>
    <a href="products.php"><i class="bi bi-bag-heart"></i><span>Quản lý sản phẩm</span></a>
+   <?php endif; ?>
+   <?php if (has_permission('categories', 'view')): ?>
    <a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a>
+   <?php endif; ?>
    <a href="orders.php" class="active"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a>
+   <?php if (has_permission('inventory', 'view')): ?>
    <a href="inventory.php"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a>
+   <?php endif; ?>
+   <?php if (has_permission('promotions', 'view')): ?>
    <a href="promotions.php"><i class="bi bi-ticket-perforated"></i><span>Quản lý khuyến mãi</span></a>
+   <?php endif; ?>
+   <?php if (has_permission('reports', 'view')): ?>
    <a href="reports.php"><i class="bi bi-bar-chart-line"></i><span>Báo cáo thống kê</span></a>
+   <?php endif; ?>
+   <?php if (has_permission('accounts', 'view')): ?>
    <a href="accounts.php"><i class="bi bi-person-vcard"></i><span>Quản lý tài khoản</span></a>
+   <?php endif; ?>
    <a href="logout.php"><i class="bi bi-box-arrow-right"></i><span>Đăng xuất</span></a>
   </aside>
   <main class="main-content">
@@ -655,18 +682,32 @@ textarea.form-control { min-height: 100px; }
         <td class="text-nowrap"><?= e($dh['ngay_dat']) ?></td>
         <td><span class="order-status <?= match($dh['trang_thai']) { 'cho_xac_nhan'=>'status-pending', 'da_xac_nhan'=>'status-confirmed', 'dang_giao'=>'status-shipping', 'hoan_thanh'=>'status-complete', 'da_huy'=>'status-cancelled', default=>'status-pending' } ?>"><?= e($ten_trang_thai[$dh['trang_thai']] ?? $dh['trang_thai']) ?></span></td>
         <td>
-         <?php if (in_array($dh['trang_thai'], ['cho_xac_nhan', 'da_xac_nhan', 'dang_giao'], true)): ?>
+         <?php if (has_permission('orders', 'update_status') && in_array($dh['trang_thai'], ['cho_xac_nhan', 'da_xac_nhan', 'dang_giao'], true)): ?>
           <form method="POST" class="update-form">
            <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_admin_orders']) ?>">
            <input type="hidden" name="don_hang_id" value="<?= (int)$dh['id'] ?>">
            <select name="trang_thai" class="form-select form-select-sm" required>
-            <?php $lua_chon = ['cho_xac_nhan'=>['da_xac_nhan','da_huy'], 'da_xac_nhan'=>['dang_giao','da_huy'], 'dang_giao'=>['hoan_thanh']]; foreach ($lua_chon[$dh['trang_thai']] ?? [] as $key): ?>
+            <?php
+             $lua_chon = [
+                 'cho_xac_nhan' => ['da_xac_nhan', 'da_huy'],
+                 'da_xac_nhan' => ['dang_giao', 'da_huy'],
+                 'dang_giao' => ['hoan_thanh']
+             ];
+             foreach ($lua_chon[$dh['trang_thai']] ?? [] as $key):
+                 if ($key === 'da_huy' && !has_permission('orders', 'cancel')) {
+                     continue;
+                 }
+            ?>
              <option value="<?= e($key) ?>"><?= e($ten_trang_thai[$key]) ?></option>
             <?php endforeach; ?>
            </select>
            <button type="submit" class="btn btn-lumi btn-sm"><i class="bi bi-check2 me-1"></i>Cập nhật</button>
           </form>
-         <?php else: ?><span class="text-muted small"><i class="bi bi-lock me-1"></i>Đã kết thúc</span><?php endif; ?>
+         <?php elseif (!has_permission('orders', 'update_status')): ?>
+          <span class="text-muted small"><i class="bi bi-eye me-1"></i>Chỉ xem</span>
+         <?php else: ?>
+          <span class="text-muted small"><i class="bi bi-lock me-1"></i>Đã kết thúc</span>
+         <?php endif; ?>
         </td>
        </tr>
       <?php endforeach; endif; ?>

@@ -2,6 +2,7 @@
 <?php
 require_once __DIR__ . '/auth.php';
 require_roles(['quan_tri']);
+require_permission('accounts', 'view');
 
 require_once __DIR__ . '/../includes/db.php';
 
@@ -44,6 +45,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
 
         $action = $_POST['action'] ?? '';
+
+        // Kiểm tra quyền ở phía máy chủ cho từng thao tác POST.
+        if ($action === 'add') {
+            require_permission('accounts', 'create');
+        } elseif ($action === 'edit' || $action === 'toggle') {
+            require_permission('accounts', 'edit');
+        } else {
+            http_response_code(400);
+            exit('Thao tác không hợp lệ.');
+        }
 
         // =============================
         // THÊM TÀI KHOẢN
@@ -429,17 +440,35 @@ function role_class($role) {
         <!-- SIDEBAR THEO GIAO DIỆN DASHBOARD -->
         <aside class="sidebar" id="adminSidebar">
             <div class="brand"><div class="brand-name">LUMI BEAUTY</div><span class="brand-sub">ADMINISTRATION</span></div>
+            <?php if (has_permission('reports', 'view') || has_permission('orders', 'view')): ?>
             <div class="nav-caption">Tổng quan</div>
             <a class="side-link" href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+            <?php endif; ?>
             <div class="nav-caption mt-3">Quản lý hệ thống</div>
+            <?php if (has_permission('accounts', 'view')): ?>
             <a class="side-link active" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a>
+            <?php endif; ?>
+            <?php if (has_permission('customers', 'view')): ?>
             <a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
+            <?php endif; ?>
+            <?php if (has_permission('products', 'view')): ?>
             <a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a>
+            <?php endif; ?>
+            <?php if (has_permission('categories', 'view')): ?>
             <a class="side-link" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a>
+            <?php endif; ?>
+            <?php if (has_permission('orders', 'view')): ?>
             <a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
+            <?php endif; ?>
+            <?php if (has_permission('inventory', 'view')): ?>
             <a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
+            <?php endif; ?>
+            <?php if (has_permission('promotions', 'view')): ?>
             <a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
+            <?php endif; ?>
+            <?php if (has_permission('reports', 'view')): ?>
             <a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
+            <?php endif; ?>
             <div class="side-bottom">
                 <a class="side-link" href="../index.php" target="_blank"><i class="bi bi-globe2"></i>Xem website</a>
                 <a class="side-link" href="logout.php"><i class="bi bi-box-arrow-right"></i>Đăng xuất</a>
@@ -526,11 +555,13 @@ function role_class($role) {
 
                     <div class="col-md-4 text-md-end">
 
+                        <?php if (has_permission('accounts', 'create')): ?>
                         <button class="btn btn-pink"
                                 data-bs-toggle="modal"
                                 data-bs-target="#addModal">
                             + Thêm tài khoản
                         </button>
+                        <?php endif; ?>
 
                     </div>
 
@@ -611,7 +642,7 @@ function role_class($role) {
 
                                     <td>
 
-                                        <?php if ($account['vai_tro'] !== 'quan_tri'): ?>
+                                        <?php if ($account['vai_tro'] !== 'quan_tri' && has_permission('accounts', 'edit')): ?>
 
                                             <button
                                                 class="btn btn-sm btn-warning mb-1"
@@ -672,6 +703,7 @@ function role_class($role) {
         </main>
 </div>
 
+<?php if (has_permission('accounts', 'create')): ?>
 <!-- =============================
      MODAL THÊM TÀI KHOẢN
 ============================= -->
@@ -813,6 +845,9 @@ function role_class($role) {
 
 </div>
 
+<?php endif; ?>
+
+<?php if (has_permission('accounts', 'edit')): ?>
 <!-- =============================
      MODAL SỬA TÀI KHOẢN
 ============================= -->
@@ -977,6 +1012,8 @@ function role_class($role) {
     </div>
 
 </div>
+
+<?php endif; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 

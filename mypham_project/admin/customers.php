@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/auth.php';
 require_roles(['nhan_vien', 'quan_ly', 'quan_tri']);
+require_permission('customers', 'view');
 require_once __DIR__ . '/../includes/db.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -25,6 +26,9 @@ $loi = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST'
     && isset($_POST['cap_nhat_trang_thai'])) {
+
+    // Nhân viên chỉ được xem; quản lý và quản trị viên mới được khóa/mở khóa.
+    require_permission('customers', 'edit');
 
     $csrf = $_POST['csrf_token'] ?? '';
 
@@ -171,14 +175,14 @@ if ($result) {
   <div class="nav-caption">Tổng quan</div>
   <a class="side-link" href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
   <div class="nav-caption mt-3">Quản lý hệ thống</div>
-  <a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a>
+  <?php if (has_permission("accounts", "view")): ?><a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a><?php endif; ?>
   <a class="side-link active" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
   <a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a>
-  <a class="side-link" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a>
+  <?php if (has_permission("categories", "view")): ?><a class="side-link" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a><?php endif; ?>
   <a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
   <a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
-  <a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
-  <a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
+  <?php if (has_permission("promotions", "view")): ?><a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a><?php endif; ?>
+  <?php if (has_permission("reports", "view")): ?><a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a><?php endif; ?>
   <div class="side-bottom">
     <a class="side-link" href="../index.php" target="_blank"><i class="bi bi-globe2"></i>Xem website</a>
     <a class="side-link" href="logout.php"><i class="bi bi-box-arrow-right"></i>Đăng xuất</a>
@@ -232,6 +236,7 @@ if ($result) {
           <td><?= h($row['so_dien_thoai']) ?></td>
           <td><?= !empty($row['ngay_tao']) ? h(date('d/m/Y', strtotime($row['ngay_tao']))) : '—' ?></td>
           <td>
+            <?php if (has_permission('customers', 'edit')): ?>
             <?php if ($row['trang_thai'] === 'hoat_dong'): ?><span class="badge text-bg-success">Đang hoạt động</span>
             <?php elseif ($row['trang_thai'] === 'khoa'): ?><span class="badge text-bg-danger">Đã khóa</span>
             <?php else: ?><span class="badge text-bg-secondary"><?= h($row['trang_thai']) ?></span><?php endif; ?>
@@ -248,6 +253,7 @@ if ($result) {
                 <button type="submit" name="cap_nhat_trang_thai" class="btn btn-sm btn-success"><i class="bi bi-unlock me-1"></i>Mở khóa</button>
               </form>
             <?php else: ?><span class="text-muted small">Không thể thao tác</span><?php endif; ?>
+            <?php else: ?><span class="text-muted small">Chỉ xem</span><?php endif; ?>
           </td>
         </tr>
         <?php endwhile; ?>

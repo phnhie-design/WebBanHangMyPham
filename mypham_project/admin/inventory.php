@@ -2,6 +2,7 @@
 <?php
 require_once __DIR__ . '/auth.php';
 require_roles(['nhan_vien', 'quan_ly', 'quan_tri']);
+require_permission('inventory', 'view');
 
 require_once __DIR__ . '/../includes/db.php';
 
@@ -44,6 +45,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : '';
 
         if ($action === 'adjust_stock') {
+
+            require_permission('inventory', 'edit');
 
             $id = isset($_POST['id']) && is_scalar($_POST['id'])
                 ? filter_var($_POST['id'], FILTER_VALIDATE_INT)
@@ -512,17 +515,19 @@ textarea.form-control { min-height: 100px; }
         <div class="brand-sub">ADMINISTRATION</div>
     </div>
     <div class="sidebar-section">TỔNG QUAN</div>
+    <?php if (has_permission('reports', 'view') || has_permission('orders', 'view')): ?>
     <a href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
+    <?php endif; ?>
     <div class="sidebar-section">QUẢN LÝ HỆ THỐNG</div>
-    <a href="staff.php"><i class="bi bi-person-gear"></i><span>Quản lý nhân sự</span></a>
-    <a href="customers.php"><i class="bi bi-people"></i><span>Quản lý khách hàng</span></a>
-    <a href="products.php"><i class="bi bi-bag-heart"></i><span>Quản lý sản phẩm</span></a>
-    <a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a>
-    <a href="orders.php"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a>
-    <a href="inventory.php" class="active"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a>
-    <a href="promotions.php"><i class="bi bi-ticket-perforated"></i><span>Quản lý khuyến mãi</span></a>
-    <a href="reports.php"><i class="bi bi-bar-chart-line"></i><span>Báo cáo thống kê</span></a>
-    <a href="accounts.php"><i class="bi bi-person-vcard"></i><span>Quản lý tài khoản</span></a>
+    <?php if (has_permission('accounts', 'view')): ?><a href="staff.php"><i class="bi bi-person-gear"></i><span>Quản lý nhân sự</span></a><?php endif; ?>
+    <?php if (has_permission('customers', 'view')): ?><a href="customers.php"><i class="bi bi-people"></i><span>Quản lý khách hàng</span></a><?php endif; ?>
+    <?php if (has_permission('products', 'view')): ?><a href="products.php"><i class="bi bi-bag-heart"></i><span>Quản lý sản phẩm</span></a><?php endif; ?>
+    <?php if (has_permission('categories', 'view')): ?><a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a><?php endif; ?>
+    <?php if (has_permission('orders', 'view')): ?><a href="orders.php"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a><?php endif; ?>
+    <?php if (has_permission('inventory', 'view')): ?><a href="inventory.php" class="active"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a><?php endif; ?>
+    <?php if (has_permission('promotions', 'view')): ?><a href="promotions.php"><i class="bi bi-ticket-perforated"></i><span>Quản lý khuyến mãi</span></a><?php endif; ?>
+    <?php if (has_permission('reports', 'view')): ?><a href="reports.php"><i class="bi bi-bar-chart-line"></i><span>Báo cáo thống kê</span></a><?php endif; ?>
+    <?php if (has_permission('accounts', 'view')): ?><a href="accounts.php"><i class="bi bi-person-vcard"></i><span>Quản lý tài khoản</span></a><?php endif; ?>
     <a href="logout.php"><i class="bi bi-box-arrow-right"></i><span>Đăng xuất</span></a>
 </aside>
 
@@ -713,6 +718,7 @@ textarea.form-control { min-height: 100px; }
 
                         <td>
 
+                            <?php if (has_permission('inventory', 'edit')): ?>
                             <button
     type="button"
     class="btn btn-adjust-stock"
@@ -722,6 +728,9 @@ textarea.form-control { min-height: 100px; }
 >
     Điều chỉnh
 </button>
+                            <?php else: ?>
+                            <span class="text-muted small">Chỉ xem</span>
+                            <?php endif; ?>
 
                         </td>
 
@@ -751,6 +760,7 @@ textarea.form-control { min-height: 100px; }
 </div>
 </div>
 
+<?php if (has_permission('inventory', 'edit')): ?>
 <!-- MODAL ĐIỀU CHỈNH -->
 <div class="modal fade"
      id="stockModal"
@@ -877,6 +887,7 @@ textarea.form-control { min-height: 100px; }
     </div>
 
 </div>
+<?php endif; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 

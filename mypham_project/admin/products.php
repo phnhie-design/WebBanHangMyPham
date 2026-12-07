@@ -2,6 +2,7 @@
 require_once __DIR__ . '/auth.php';
 
 require_roles(['nhan_vien', 'quan_ly', 'quan_tri']);
+require_permission('products', 'view');
 
 function h($value) {
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
@@ -30,6 +31,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $action = $_POST['action'] ?? '';
+
+    if ($action === 'trang_thai') {
+        require_permission('products', 'edit');
+    } elseif ($action === 'luu_san_pham') {
+        $post_id = (int)($_POST['id'] ?? 0);
+        require_permission('products', $post_id > 0 ? 'edit' : 'create');
+    } else {
+        http_response_code(400);
+        die('Thao tác không hợp lệ.');
+    }
 
     /* ẨN / HIỆN SẢN PHẨM */
     if ($action === 'trang_thai') {
@@ -206,6 +217,7 @@ $categories = $conn->query(
 /* LẤY SẢN PHẨM ĐỂ SỬA */
 if (isset($_GET['edit'])) {
 
+    require_permission('products', 'edit');
     $id_edit = (int)$_GET['edit'];
 
     if ($id_edit > 0) {
@@ -501,15 +513,31 @@ textarea.form-control { min-height: 100px; }
             <a href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i><span>Dashboard</span></a>
 
             <div class="sidebar-section">QUẢN LÝ HỆ THỐNG</div>
-            <a href="staff.php"><i class="bi bi-person-gear"></i><span>Quản lý nhân sự</span></a>
-            <a href="customers.php"><i class="bi bi-people"></i><span>Quản lý khách hàng</span></a>
+            <?php if (has_permission('accounts', 'view')): ?>
+                <a href="staff.php"><i class="bi bi-person-gear"></i><span>Quản lý nhân sự</span></a>
+            <?php endif; ?>
+            <?php if (has_permission('customers', 'view')): ?>
+                <a href="customers.php"><i class="bi bi-people"></i><span>Quản lý khách hàng</span></a>
+            <?php endif; ?>
             <a href="products.php" class="active"><i class="bi bi-bag-heart"></i><span>Quản lý sản phẩm</span></a>
-            <a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a>
-            <a href="orders.php"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a>
-            <a href="inventory.php"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a>
-            <a href="promotions.php"><i class="bi bi-ticket-perforated"></i><span>Quản lý khuyến mãi</span></a>
-            <a href="reports.php"><i class="bi bi-bar-chart-line"></i><span>Báo cáo thống kê</span></a>
-            <a href="accounts.php"><i class="bi bi-person-vcard"></i><span>Quản lý tài khoản</span></a>
+            <?php if (has_permission('categories', 'view')): ?>
+                <a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a>
+            <?php endif; ?>
+            <?php if (has_permission('orders', 'view')): ?>
+                <a href="orders.php"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a>
+            <?php endif; ?>
+            <?php if (has_permission('inventory', 'view')): ?>
+                <a href="inventory.php"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a>
+            <?php endif; ?>
+            <?php if (has_permission('promotions', 'view')): ?>
+                <a href="promotions.php"><i class="bi bi-ticket-perforated"></i><span>Quản lý khuyến mãi</span></a>
+            <?php endif; ?>
+            <?php if (has_permission('reports', 'view')): ?>
+                <a href="reports.php"><i class="bi bi-bar-chart-line"></i><span>Báo cáo thống kê</span></a>
+            <?php endif; ?>
+            <?php if (has_permission('accounts', 'view')): ?>
+                <a href="accounts.php"><i class="bi bi-person-vcard"></i><span>Quản lý tài khoản</span></a>
+            <?php endif; ?>
             <a href="logout.php"><i class="bi bi-box-arrow-right"></i><span>Đăng xuất</span></a>
         </aside>
 
@@ -536,7 +564,8 @@ textarea.form-control { min-height: 100px; }
 
         <?php endif; ?>
 
-        <!-- FORM THÊM / SỬA -->
+        <!-- FORM THÊM / SỬA: chỉ người có quyền mới được thao tác -->
+        <?php if (has_permission('products', 'create') || has_permission('products', 'edit')): ?>
         <section class="soft-card" id="product-form">
 
             <div class="form-top">
@@ -754,6 +783,7 @@ textarea.form-control { min-height: 100px; }
             </form>
 
         </section>
+        <?php endif; ?>
 
         <!-- DANH SÁCH SẢN PHẨM -->
         <section class="soft-card">
@@ -896,6 +926,7 @@ textarea.form-control { min-height: 100px; }
 
                                     <div class="d-flex justify-content-end gap-2">
 
+                                        <?php if (has_permission('products', 'edit')): ?>
                                         <!-- SỬA -->
                                         <a href="products.php?edit=<?= (int)$row['id'] ?>"
                                            class="action-btn"
@@ -953,6 +984,9 @@ textarea.form-control { min-height: 100px; }
                                             <?php endif; ?>
 
                                         </form>
+                                        <?php else: ?>
+                                            <span class="small text-muted">Chỉ xem</span>
+                                        <?php endif; ?>
 
                                     </div>
 

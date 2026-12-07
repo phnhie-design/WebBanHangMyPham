@@ -2,6 +2,7 @@
 <?php
 require_once __DIR__ . '/auth.php';
 require_roles(['quan_ly', 'quan_tri']);
+require_permission('categories', 'view');
 
 require_once __DIR__ . '/../includes/db.php';
 
@@ -38,6 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
 
         $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['action'] : '';
+
+        if ($action === 'add') {
+            require_permission('categories', 'create');
+        } elseif ($action === 'edit' || $action === 'toggle') {
+            require_permission('categories', 'edit');
+        } else {
+            http_response_code(400);
+            die('Thao tác không hợp lệ.');
+        }
 
         // =============================
         // THÊM DANH MỤC
@@ -401,15 +411,29 @@ body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--in
         <div class="nav-caption">Tổng quan</div>
         <a class="side-link" href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
         <div class="nav-caption mt-3">Quản lý hệ thống</div>
-        <a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a>
-        <a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
-        <a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a>
+        <?php if (has_permission('accounts', 'view')): ?>
+            <a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a>
+        <?php endif; ?>
+        <?php if (has_permission('customers', 'view')): ?>
+            <a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
+        <?php endif; ?>
+        <?php if (has_permission('products', 'view')): ?>
+            <a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a>
+        <?php endif; ?>
         <a class="side-link active" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a>
-        <a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
-        <a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
-        <a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
-        <a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
-        <?php if (isset($_SESSION['vai_tro']) && $_SESSION['vai_tro'] === 'quan_tri'): ?>
+        <?php if (has_permission('orders', 'view')): ?>
+            <a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
+        <?php endif; ?>
+        <?php if (has_permission('inventory', 'view')): ?>
+            <a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
+        <?php endif; ?>
+        <?php if (has_permission('promotions', 'view')): ?>
+            <a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
+        <?php endif; ?>
+        <?php if (has_permission('reports', 'view')): ?>
+            <a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
+        <?php endif; ?>
+        <?php if (has_permission('accounts', 'view')): ?>
             <a class="side-link" href="accounts.php"><i class="bi bi-person-lock"></i>Quản lý tài khoản</a>
         <?php endif; ?>
         <div class="side-bottom">
@@ -451,9 +475,11 @@ body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--in
                         <a href="categories.php" class="btn btn-outline-secondary">Làm mới</a>
                     </form>
                 </div>
+                <?php if (has_permission('categories', 'create')): ?>
                 <div class="col-md-4 text-md-end">
                     <button class="btn btn-pink" data-bs-toggle="modal" data-bs-target="#addModal"><i class="bi bi-plus-lg me-1"></i>Thêm danh mục</button>
                 </div>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -477,21 +503,25 @@ body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--in
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <button class="btn btn-sm btn-warning mb-1" data-bs-toggle="modal" data-bs-target="#editModal"
-                                        data-id="<?= (int)$category['id'] ?>"
-                                        data-name="<?= cat_escape($category['ten_danh_muc']) ?>"
-                                        data-description="<?= cat_escape($category['mo_ta']) ?>"
-                                        data-status="<?= cat_escape($category['trang_thai']) ?>">
-                                        <i class="bi bi-pencil-square me-1"></i>Sửa
-                                    </button>
-                                    <form method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn thay đổi trạng thái danh mục này?')">
-                                        <input type="hidden" name="csrf" value="<?= cat_escape($csrf) ?>">
-                                        <input type="hidden" name="action" value="toggle">
-                                        <input type="hidden" name="id" value="<?= (int)$category['id'] ?>">
-                                        <button class="btn btn-sm <?= $category['trang_thai'] === 'hoat_dong' ? 'btn-danger' : 'btn-success' ?>">
-                                            <i class="bi <?= $category['trang_thai'] === 'hoat_dong' ? 'bi-eye-slash' : 'bi-eye' ?> me-1"></i><?= $category['trang_thai'] === 'hoat_dong' ? 'Ẩn' : 'Hiện' ?>
+                                    <?php if (has_permission('categories', 'edit')): ?>
+                                        <button class="btn btn-sm btn-warning mb-1" data-bs-toggle="modal" data-bs-target="#editModal"
+                                            data-id="<?= (int)$category['id'] ?>"
+                                            data-name="<?= cat_escape($category['ten_danh_muc']) ?>"
+                                            data-description="<?= cat_escape($category['mo_ta']) ?>"
+                                            data-status="<?= cat_escape($category['trang_thai']) ?>">
+                                            <i class="bi bi-pencil-square me-1"></i>Sửa
                                         </button>
-                                    </form>
+                                        <form method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn thay đổi trạng thái danh mục này?')">
+                                            <input type="hidden" name="csrf" value="<?= cat_escape($csrf) ?>">
+                                            <input type="hidden" name="action" value="toggle">
+                                            <input type="hidden" name="id" value="<?= (int)$category['id'] ?>">
+                                            <button class="btn btn-sm <?= $category['trang_thai'] === 'hoat_dong' ? 'btn-danger' : 'btn-success' ?>">
+                                                <i class="bi <?= $category['trang_thai'] === 'hoat_dong' ? 'bi-eye-slash' : 'bi-eye' ?> me-1"></i><?= $category['trang_thai'] === 'hoat_dong' ? 'Ẩn' : 'Hiện' ?>
+                                            </button>
+                                        </form>
+                                    <?php else: ?>
+                                        <span class="text-muted small">Chỉ xem</span>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endwhile; ?>
@@ -505,6 +535,7 @@ body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--in
     </main>
 </div>
 
+<?php if (has_permission('categories', 'create')): ?>
 <!-- MODAL THÊM -->
 <div class="modal fade"
      id="addModal"
@@ -613,7 +644,9 @@ body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--in
     </div>
 
 </div>
+<?php endif; ?>
 
+<?php if (has_permission('categories', 'edit')): ?>
 <!-- MODAL SỬA -->
 <div class="modal fade"
      id="editModal"
@@ -729,6 +762,7 @@ body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--in
     </div>
 
 </div>
+<?php endif; ?>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 

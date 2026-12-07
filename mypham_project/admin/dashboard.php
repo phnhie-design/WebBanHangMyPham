@@ -6,6 +6,13 @@ function h($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
+/* Xác định quyền trước khi truy vấn dữ liệu Dashboard */
+$vai_tro_hien_tai = $_SESSION['vai_tro'] ?? '';
+$la_qtv = ($vai_tro_hien_tai === 'quan_tri');
+$la_quan_ly = in_array($vai_tro_hien_tai, ['quan_ly', 'quan_tri'], true);
+$co_quyen_doanh_thu = function_exists('has_permission') ? has_permission('reports', 'view') : $la_quan_ly;
+$co_quyen_nhan_su = function_exists('has_permission') ? has_permission('accounts', 'view') : $la_qtv;
+
 /* =========================
    DỮ LIỆU TỔNG QUAN
 ========================= */
@@ -14,8 +21,10 @@ $result = $conn->query("SELECT COUNT(*) AS total FROM nguoi_dung WHERE vai_tro =
 if ($result) $khach_hang = (int)$result->fetch_assoc()['total'];
 
 $nhan_vien = 0;
-$result = $conn->query("SELECT COUNT(*) AS total FROM nguoi_dung WHERE vai_tro IN ('nhan_vien', 'quan_ly') AND trang_thai = 'hoat_dong'");
-if ($result) $nhan_vien = (int)$result->fetch_assoc()['total'];
+if ($co_quyen_nhan_su) {
+    $result = $conn->query("SELECT COUNT(*) AS total FROM nguoi_dung WHERE vai_tro IN ('nhan_vien', 'quan_ly') AND trang_thai = 'hoat_dong'");
+    if ($result) $nhan_vien = (int)$result->fetch_assoc()['total'];
+}
 
 $tong_san_pham = 0;
 $result = $conn->query("SELECT COUNT(*) AS total FROM san_pham");
@@ -26,8 +35,10 @@ $result = $conn->query("SELECT COUNT(*) AS total FROM don_hang");
 if ($result) $tong_don_hang = (int)$result->fetch_assoc()['total'];
 
 $doanh_thu = 0;
-$result = $conn->query("SELECT COALESCE(SUM(tong_tien), 0) AS total FROM don_hang WHERE trang_thai = 'hoan_thanh'");
-if ($result) $doanh_thu = (float)$result->fetch_assoc()['total'];
+if ($co_quyen_doanh_thu) {
+    $result = $conn->query("SELECT COALESCE(SUM(tong_tien), 0) AS total FROM don_hang WHERE trang_thai = 'hoan_thanh'");
+    if ($result) $doanh_thu = (float)$result->fetch_assoc()['total'];
+}
 
 $don_cho = 0;
 $result = $conn->query("SELECT COUNT(*) AS total FROM don_hang WHERE trang_thai = 'cho_xac_nhan'");
@@ -42,15 +53,17 @@ $hang_sap_het = $conn->query("SELECT id, ten_san_pham, so_luong FROM san_pham WH
 
 $nam = date('Y');
 $doanh_thu_thang = array_fill(1, 12, 0);
-$stmt = $conn->prepare("SELECT MONTH(ngay_dat) AS thang, SUM(tong_tien) AS doanh_thu FROM don_hang WHERE trang_thai = 'hoan_thanh' AND YEAR(ngay_dat) = ? GROUP BY MONTH(ngay_dat)");
-if ($stmt) {
-    $stmt->bind_param('i', $nam);
-    $stmt->execute();
-    $result_thang = $stmt->get_result();
-    while ($row = $result_thang->fetch_assoc()) {
-        $doanh_thu_thang[(int)$row['thang']] = (float)$row['doanh_thu'];
+if ($co_quyen_doanh_thu) {
+    $stmt = $conn->prepare("SELECT MONTH(ngay_dat) AS thang, SUM(tong_tien) AS doanh_thu FROM don_hang WHERE trang_thai = 'hoan_thanh' AND YEAR(ngay_dat) = ? GROUP BY MONTH(ngay_dat)");
+    if ($stmt) {
+        $stmt->bind_param('i', $nam);
+        $stmt->execute();
+        $result_thang = $stmt->get_result();
+        while ($row = $result_thang->fetch_assoc()) {
+            $doanh_thu_thang[(int)$row['thang']] = (float)$row['doanh_thu'];
+        }
+        $stmt->close();
     }
-    $stmt->close();
 }
 $labels = [];
 $data = [];
@@ -72,9 +85,6 @@ function trangThaiDon($status) {
     }
 }
 
-$vai_tro_hien_tai = $_SESSION['vai_tro'] ?? '';
-$la_qtv = ($vai_tro_hien_tai === 'quan_tri');
-$la_quan_ly = in_array($vai_tro_hien_tai, ['quan_ly', 'quan_tri'], true);
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -246,16 +256,14 @@ body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--in
         <div class="nav-caption">Tổng quan</div>
         <a class="side-link active" href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
         <div class="nav-caption mt-3">Quản lý hệ thống</div>
-        <?php if ($la_qtv): ?><a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a><?php endif; ?>
-        <a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
-        <a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a>
-        <?php if ($la_quan_ly): ?><a class="side-link" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a><?php endif; ?>
-        <a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
-        <a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
-        <?php if ($la_quan_ly): ?>
-            <a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
-            <a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
-        <?php endif; ?>
+        <?php if (has_permission('accounts', 'view')): ?><a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a><?php endif; ?>
+        <?php if (has_permission('customers', 'view')): ?><a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a><?php endif; ?>
+        <?php if (has_permission('products', 'view')): ?><a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a><?php endif; ?>
+        <?php if (has_permission('categories', 'view')): ?><a class="side-link" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a><?php endif; ?>
+        <?php if (has_permission('orders', 'view')): ?><a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a><?php endif; ?>
+        <?php if (has_permission('inventory', 'view')): ?><a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a><?php endif; ?>
+        <?php if (has_permission('promotions', 'view')): ?><a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a><?php endif; ?>
+        <?php if (has_permission('reports', 'view')): ?><a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a><?php endif; ?>
         <div class="side-bottom">
             <a class="side-link" href="../index.php" target="_blank"><i class="bi bi-globe2"></i>Xem website</a>
             <a class="side-link" href="logout.php"><i class="bi bi-box-arrow-right"></i>Đăng xuất</a>
@@ -281,17 +289,17 @@ body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--in
             <div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Khách hàng hoạt động</span><span class="dashboard-stat-icon"><i class="bi bi-people"></i></span></div><div class="dashboard-stat-value"><?= number_format($khach_hang) ?></div><div class="dashboard-stat-note">Tài khoản khách hàng đang hoạt động</div></div></div>
             <div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Sản phẩm</span><span class="dashboard-stat-icon"><i class="bi bi-bag-heart"></i></span></div><div class="dashboard-stat-value"><?= number_format($tong_san_pham) ?></div><div class="dashboard-stat-note">Tổng sản phẩm trong hệ thống</div></div></div>
             <div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Đơn hàng</span><span class="dashboard-stat-icon"><i class="bi bi-receipt"></i></span></div><div class="dashboard-stat-value"><?= number_format($tong_don_hang) ?></div><div class="dashboard-stat-note">Tổng đơn hàng đã ghi nhận</div></div></div>
-            <div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Doanh thu tích lũy</span><span class="dashboard-stat-icon"><i class="bi bi-cash-coin"></i></span></div><div class="dashboard-stat-value" style="font-size:clamp(18px,2vw,25px)"><?= number_format($doanh_thu) ?></div><div class="dashboard-stat-note">VNĐ · Chỉ tính đơn hoàn thành</div></div></div>
+            <?php if ($co_quyen_doanh_thu): ?><div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Doanh thu tích lũy</span><span class="dashboard-stat-icon"><i class="bi bi-cash-coin"></i></span></div><div class="dashboard-stat-value" style="font-size:clamp(18px,2vw,25px)"><?= number_format($doanh_thu) ?></div><div class="dashboard-stat-note">VNĐ · Chỉ tính đơn hoàn thành</div></div></div><?php endif; ?>
         </div>
     </section>
 
     <section class="mb-4"><div class="row g-3">
         <div class="col-md-4"><div class="dashboard-quick-card"><div><div class="dashboard-quick-title">Đơn hàng chờ xác nhận</div><div class="dashboard-quick-number"><?= number_format($don_cho) ?></div><a class="dashboard-quick-link" href="orders.php">Xem đơn hàng <i class="bi bi-arrow-right"></i></a></div><span class="dashboard-quick-icon"><i class="bi bi-clock-history"></i></span></div></div>
         <div class="col-md-4"><div class="dashboard-quick-card"><div><div class="dashboard-quick-title">Sản phẩm tồn kho thấp (≤ 5)</div><div class="dashboard-quick-number"><?= number_format($san_pham_het) ?></div><a class="dashboard-quick-link" href="inventory.php">Kiểm tra kho <i class="bi bi-arrow-right"></i></a></div><span class="dashboard-quick-icon"><i class="bi bi-box-seam"></i></span></div></div>
-        <div class="col-md-4"><div class="dashboard-quick-card"><div><div class="dashboard-quick-title">Nhân sự hoạt động</div><div class="dashboard-quick-number"><?= number_format($nhan_vien) ?></div><?php if ($la_qtv): ?><a class="dashboard-quick-link" href="accounts.php">Quản lý nhân sự <i class="bi bi-arrow-right"></i></a><?php else: ?><span class="sub-text">Nhân viên và quản lý</span><?php endif; ?></div><span class="dashboard-quick-icon"><i class="bi bi-person-badge"></i></span></div></div>
+        <?php if ($co_quyen_nhan_su): ?><div class="col-md-4"><div class="dashboard-quick-card"><div><div class="dashboard-quick-title">Nhân sự hoạt động</div><div class="dashboard-quick-number"><?= number_format($nhan_vien) ?></div><?php if ($la_qtv): ?><a class="dashboard-quick-link" href="accounts.php">Quản lý nhân sự <i class="bi bi-arrow-right"></i></a><?php else: ?><span class="sub-text">Nhân viên và quản lý</span><?php endif; ?></div><span class="dashboard-quick-icon"><i class="bi bi-person-badge"></i></span></div></div><?php endif; ?>
     </div></section>
 
-    <section class="dashboard-panel mb-4"><div class="dashboard-panel-head"><div><h2 class="dashboard-panel-title">Doanh thu theo tháng</h2><div class="dashboard-panel-hint">Thống kê các đơn hàng hoàn thành trong năm <?= h($nam) ?></div></div><span class="date-chip">Năm <?= h($nam) ?></span></div><div class="dashboard-chart-wrap"><canvas id="revenueChart"></canvas></div></section>
+    <?php if ($co_quyen_doanh_thu): ?><section class="dashboard-panel mb-4"><div class="dashboard-panel-head"><div><h2 class="dashboard-panel-title">Doanh thu theo tháng</h2><div class="dashboard-panel-hint">Thống kê các đơn hàng hoàn thành trong năm <?= h($nam) ?></div></div><span class="date-chip">Năm <?= h($nam) ?></span></div><div class="dashboard-chart-wrap"><canvas id="revenueChart"></canvas></div></section><?php endif; ?>
 
     <section class="dashboard-panel mb-4"><div class="dashboard-panel-head"><div><h2 class="dashboard-panel-title">Đơn hàng mới nhất</h2><div class="dashboard-panel-hint">Tối đa 8 đơn hàng được ghi nhận gần đây</div></div><a href="orders.php" class="dashboard-panel-link">Xem tất cả <i class="bi bi-arrow-up-right"></i></a></div>
         <div class="table-responsive"><table class="table dashboard-table align-middle"><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead><tbody>
