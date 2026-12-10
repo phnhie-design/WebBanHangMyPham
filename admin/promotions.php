@@ -2,6 +2,8 @@
 <?php
 require_once __DIR__ . '/auth.php';
 
+require_permission('promotions', 'view');
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
@@ -20,6 +22,9 @@ $loai_thong_bao = 'success';
 $loai_giam_hop_le = ['phan_tram', 'tien_mat'];
 
 $id_sua = (int)($_GET['edit'] ?? 0);
+if ($id_sua > 0) {
+    require_permission('promotions', 'edit');
+}
 $khuyen_mai_sua = null;
 
 // Lấy dữ liệu khuyến mãi cần sửa
@@ -58,6 +63,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hanh_dong = isset($_POST['hanh_dong']) && is_string($_POST['hanh_dong']) ? $_POST['hanh_dong'] : '';
 
         try {
+            if ($hanh_dong === 'them') {
+                require_permission('promotions', 'create');
+            } elseif ($hanh_dong === 'sua') {
+                require_permission('promotions', 'edit');
+            } elseif ($hanh_dong === 'ngung') {
+                require_permission('promotions', 'delete');
+            } else {
+                throw new Exception('Thao tác không hợp lệ.');
+            }
 
             // NGỪNG HOẠT ĐỘNG
             if ($hanh_dong === 'ngung') {
@@ -365,16 +379,34 @@ foreach ($danh_sach as $item_promotion) {
     <aside class="sidebar" id="adminSidebar">
         <div class="brand"><div class="brand-name">LUMI BEAUTY</div><span class="brand-sub">ADMINISTRATION</span></div>
         <div class="nav-caption">Tổng quan</div>
-        <a class="side-link" href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+        <?php if (has_permission('reports', 'view') || has_permission('orders', 'view')): ?>
+            <a class="side-link" href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+        <?php endif; ?>
         <div class="nav-caption mt-3">Quản lý hệ thống</div>
-        <a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a>
-        <a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
-        <a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a>
-        <a class="side-link" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a>
-        <a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
-        <a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
-        <a class="side-link active" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
-        <a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
+        <?php if (has_permission('accounts', 'view')): ?>
+            <a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a>
+        <?php endif; ?>
+        <?php if (has_permission('customers', 'view')): ?>
+            <a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
+        <?php endif; ?>
+        <?php if (has_permission('products', 'view')): ?>
+            <a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a>
+        <?php endif; ?>
+        <?php if (has_permission('categories', 'view')): ?>
+            <a class="side-link" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a>
+        <?php endif; ?>
+        <?php if (has_permission('orders', 'view')): ?>
+            <a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
+        <?php endif; ?>
+        <?php if (has_permission('inventory', 'view')): ?>
+            <a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
+        <?php endif; ?>
+        <?php if (has_permission('promotions', 'view')): ?>
+            <a class="side-link active" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
+        <?php endif; ?>
+        <?php if (has_permission('reports', 'view')): ?>
+            <a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
+        <?php endif; ?>
         <?php if (isset($_SESSION['vai_tro']) && $_SESSION['vai_tro'] === 'quan_tri'): ?>
             <a class="side-link" href="accounts.php"><i class="bi bi-person-lock"></i>Quản lý tài khoản</a>
         <?php endif; ?>
@@ -408,6 +440,7 @@ foreach ($danh_sach as $item_promotion) {
             <div class="col-md-4"><div class="stat-card"><h6>Ngừng hoạt động</h6><p class="stat-value"><?= number_format($stopped_promotions) ?></p></div></div>
         </div>
 
+        <?php if (has_permission('promotions', 'create') || has_permission('promotions', 'edit')): ?>
         <section class="panel">
             <h2 class="section-title"><?= $khuyen_mai_sua ? 'Cập nhật khuyến mãi' : 'Thêm chương trình khuyến mãi' ?></h2>
             <p class="section-subtitle">Điền thông tin chương trình và thiết lập thời gian áp dụng</p>
@@ -468,6 +501,7 @@ foreach ($danh_sach as $item_promotion) {
                 </div>
             </form>
         </section>
+        <?php endif; ?>
 
         <section class="table-card">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -508,14 +542,19 @@ foreach ($danh_sach as $item_promotion) {
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-nowrap">
-                                    <a href="promotions.php?edit=<?= (int)$km['id'] ?>" class="btn btn-warning btn-sm mb-1"><i class="bi bi-pencil-square me-1"></i>Sửa</a>
-                                    <?php if ($km['trang_thai'] === 'hoat_dong'): ?>
+                                    <?php if (has_permission('promotions', 'edit')): ?>
+                                        <a href="promotions.php?edit=<?= (int)$km['id'] ?>" class="btn btn-warning btn-sm mb-1"><i class="bi bi-pencil-square me-1"></i>Sửa</a>
+                                    <?php endif; ?>
+                                    <?php if (has_permission('promotions', 'delete') && $km['trang_thai'] === 'hoat_dong'): ?>
                                         <form method="POST" class="d-inline" onsubmit="return confirm('Bạn có chắc muốn ngừng chương trình này?')">
                                             <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_promotions']) ?>">
                                             <input type="hidden" name="hanh_dong" value="ngung">
                                             <input type="hidden" name="id" value="<?= (int)$km['id'] ?>">
                                             <button type="submit" class="btn btn-danger btn-sm mb-1"><i class="bi bi-pause-circle me-1"></i>Ngừng</button>
                                         </form>
+                                    <?php endif; ?>
+                                    <?php if (!has_permission('promotions', 'edit') && !has_permission('promotions', 'delete')): ?>
+                                        <span class="text-muted">Chỉ xem</span>
                                     <?php endif; ?>
                                 </td>
                             </tr>

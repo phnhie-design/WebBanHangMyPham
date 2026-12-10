@@ -2,6 +2,9 @@
 <?php
 require_once __DIR__ . '/auth.php';
 
+// Chỉ quản lý và quản trị viên được xem báo cáo thống kê.
+require_permission('reports', 'view');
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
@@ -409,20 +412,38 @@ body {
     </div>
 
     <div class="menu-label">TỔNG QUAN</div>
-    <a href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+    <?php if (has_permission('reports', 'view') || has_permission('orders', 'view')): ?>
+        <a href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+    <?php endif; ?>
 
     <div class="menu-label">QUẢN LÝ HỆ THỐNG</div>
     <?php if (($_SESSION['vai_tro'] ?? '') === 'quan_tri'): ?>
         <a href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a>
     <?php endif; ?>
-    <a href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
-    <a href="products.php"><i class="bi bi-bag"></i>Quản lý sản phẩm</a>
-    <a href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a>
-    <a href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
-    <a href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
-    <a href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
-    <a href="reports.php" class="active"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
-    <?php if (($_SESSION['vai_tro'] ?? '') === 'quan_tri'): ?><a href="accounts.php"><i class="bi bi-person-badge"></i>Quản lý tài khoản</a><?php endif; ?>
+    <?php if (has_permission('customers', 'view')): ?>
+        <a href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
+    <?php endif; ?>
+    <?php if (has_permission('products', 'view')): ?>
+        <a href="products.php"><i class="bi bi-bag"></i>Quản lý sản phẩm</a>
+    <?php endif; ?>
+    <?php if (has_permission('categories', 'view')): ?>
+        <a href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a>
+    <?php endif; ?>
+    <?php if (has_permission('orders', 'view')): ?>
+        <a href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
+    <?php endif; ?>
+    <?php if (has_permission('inventory', 'view')): ?>
+        <a href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
+    <?php endif; ?>
+    <?php if (has_permission('promotions', 'view')): ?>
+        <a href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
+    <?php endif; ?>
+    <?php if (has_permission('reports', 'view')): ?>
+        <a href="reports.php" class="active"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
+    <?php endif; ?>
+    <?php if (($_SESSION['vai_tro'] ?? '') === 'quan_tri'): ?>
+        <a href="accounts.php"><i class="bi bi-person-badge"></i>Quản lý tài khoản</a>
+    <?php endif; ?>
     <a href="logout.php"><i class="bi bi-box-arrow-right"></i>Đăng xuất</a>
 </div>
 

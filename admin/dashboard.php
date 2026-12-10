@@ -6,6 +6,13 @@ function h($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
+/* Xác định quyền trước khi truy vấn dữ liệu Dashboard */
+$vai_tro_hien_tai = $_SESSION['vai_tro'] ?? '';
+$la_qtv = ($vai_tro_hien_tai === 'quan_tri');
+$la_quan_ly = in_array($vai_tro_hien_tai, ['quan_ly', 'quan_tri'], true);
+$co_quyen_doanh_thu = function_exists('has_permission') ? has_permission('reports', 'view') : $la_quan_ly;
+$co_quyen_nhan_su = function_exists('has_permission') ? has_permission('accounts', 'view') : $la_qtv;
+
 /* =========================
    DỮ LIỆU TỔNG QUAN
 ========================= */
@@ -14,8 +21,10 @@ $result = $conn->query("SELECT COUNT(*) AS total FROM nguoi_dung WHERE vai_tro =
 if ($result) $khach_hang = (int)$result->fetch_assoc()['total'];
 
 $nhan_vien = 0;
-$result = $conn->query("SELECT COUNT(*) AS total FROM nguoi_dung WHERE vai_tro IN ('nhan_vien', 'quan_ly') AND trang_thai = 'hoat_dong'");
-if ($result) $nhan_vien = (int)$result->fetch_assoc()['total'];
+if ($co_quyen_nhan_su) {
+    $result = $conn->query("SELECT COUNT(*) AS total FROM nguoi_dung WHERE vai_tro IN ('nhan_vien', 'quan_ly') AND trang_thai = 'hoat_dong'");
+    if ($result) $nhan_vien = (int)$result->fetch_assoc()['total'];
+}
 
 $tong_san_pham = 0;
 $result = $conn->query("SELECT COUNT(*) AS total FROM san_pham");
@@ -26,8 +35,10 @@ $result = $conn->query("SELECT COUNT(*) AS total FROM don_hang");
 if ($result) $tong_don_hang = (int)$result->fetch_assoc()['total'];
 
 $doanh_thu = 0;
-$result = $conn->query("SELECT COALESCE(SUM(tong_tien), 0) AS total FROM don_hang WHERE trang_thai = 'hoan_thanh'");
-if ($result) $doanh_thu = (float)$result->fetch_assoc()['total'];
+if ($co_quyen_doanh_thu) {
+    $result = $conn->query("SELECT COALESCE(SUM(tong_tien), 0) AS total FROM don_hang WHERE trang_thai = 'hoan_thanh'");
+    if ($result) $doanh_thu = (float)$result->fetch_assoc()['total'];
+}
 
 $don_cho = 0;
 $result = $conn->query("SELECT COUNT(*) AS total FROM don_hang WHERE trang_thai = 'cho_xac_nhan'");
@@ -42,15 +53,17 @@ $hang_sap_het = $conn->query("SELECT id, ten_san_pham, so_luong FROM san_pham WH
 
 $nam = date('Y');
 $doanh_thu_thang = array_fill(1, 12, 0);
-$stmt = $conn->prepare("SELECT MONTH(ngay_dat) AS thang, SUM(tong_tien) AS doanh_thu FROM don_hang WHERE trang_thai = 'hoan_thanh' AND YEAR(ngay_dat) = ? GROUP BY MONTH(ngay_dat)");
-if ($stmt) {
-    $stmt->bind_param('i', $nam);
-    $stmt->execute();
-    $result_thang = $stmt->get_result();
-    while ($row = $result_thang->fetch_assoc()) {
-        $doanh_thu_thang[(int)$row['thang']] = (float)$row['doanh_thu'];
+if ($co_quyen_doanh_thu) {
+    $stmt = $conn->prepare("SELECT MONTH(ngay_dat) AS thang, SUM(tong_tien) AS doanh_thu FROM don_hang WHERE trang_thai = 'hoan_thanh' AND YEAR(ngay_dat) = ? GROUP BY MONTH(ngay_dat)");
+    if ($stmt) {
+        $stmt->bind_param('i', $nam);
+        $stmt->execute();
+        $result_thang = $stmt->get_result();
+        while ($row = $result_thang->fetch_assoc()) {
+            $doanh_thu_thang[(int)$row['thang']] = (float)$row['doanh_thu'];
+        }
+        $stmt->close();
     }
-    $stmt->close();
 }
 $labels = [];
 $data = [];
@@ -72,9 +85,6 @@ function trangThaiDon($status) {
     }
 }
 
-$vai_tro_hien_tai = $_SESSION['vai_tro'] ?? '';
-$la_qtv = ($vai_tro_hien_tai === 'quan_tri');
-$la_quan_ly = in_array($vai_tro_hien_tai, ['quan_ly', 'quan_tri'], true);
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -88,273 +98,86 @@ $la_quan_ly = in_array($vai_tro_hien_tai, ['quan_ly', 'quan_tri'], true);
 <style>
 
 :root {
-    --lb-wine: #842344;
-    --lb-wine-dark: #682039;
-    --lb-rose: #b94b70;
-    --lb-pink: #f9e9ef;
-    --lb-bg: #fff7f9;
-    --lb-text: #35252c;
-    --lb-muted: #8b7780;
-    --lb-border: #f0dce4;
-    --lb-shadow: 0 8px 24px rgba(92, 35, 58, .07);
+    --lumi:#8e244d; --lumi-dark:#70203f; --lumi-mid:#b83b68;
+    --lumi-soft:#f8e8ef; --page:#fff7fa; --ink:#33252c;
+    --muted:#887982; --line:#f0e3e9; --shadow:0 8px 26px rgba(112,32,63,.07);
 }
-
-* { box-sizing: border-box; }
-
-body {
-    margin: 0;
-    background: var(--lb-bg);
-    color: var(--lb-text);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 14px;
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--ink);font-size:14px}
+.admin-shell{min-height:100vh}
+.sidebar{
+    width:258px;position:fixed;inset:0 auto 0 0;
+    background:linear-gradient(180deg,#792141 0%,#651a38 100%);
+    padding:25px 17px;color:#fff;z-index:1000;overflow-y:auto;
+    box-shadow:5px 0 22px rgba(71,15,37,.10)
 }
-
-.container-fluid { padding: 0; }
-.container-fluid > .row { min-height: 100vh; margin: 0; }
-
-/* Sidebar: dùng cùng màu, kiểu chữ và tỷ lệ với categories.php */
-.sidebar {
-    min-height: 100vh;
-    padding: 0 14px 22px !important;
-    background: linear-gradient(180deg, var(--lb-wine) 0%, var(--lb-wine-dark) 100%);
-    color: #fff;
-    box-shadow: 5px 0 22px rgba(80, 22, 44, .10);
+.brand{padding:5px 10px 25px;text-align:center;border-bottom:1px solid rgba(255,255,255,.16);margin-bottom:22px}
+.brand-name{font-family:Georgia,serif;font-size:25px;font-weight:700;letter-spacing:2px}
+.brand-sub{display:block;font-size:10px;letter-spacing:3px;color:#f0cbd9;margin-top:5px}
+.nav-caption{font-size:10px;text-transform:uppercase;letter-spacing:1.8px;color:#e7b9ca;padding:10px 12px 8px;font-weight:700}
+.side-link{display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:10px;color:#f9edf2;text-decoration:none;font-size:13px;margin:4px 0;transition:.2s}
+.side-link i{font-size:17px;width:20px;text-align:center}
+.side-link:hover,.side-link.active{background:rgba(255,255,255,.16);color:#fff}
+.side-link.active{box-shadow:inset 3px 0 #f2c5d6}
+.side-bottom{border-top:1px solid rgba(255,255,255,.16);margin-top:22px;padding-top:15px}
+.main-area{margin-left:258px;min-height:100vh;padding:30px 34px 40px;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
+.eyebrow{font-size:11px;color:var(--lumi-mid);font-weight:700;letter-spacing:2px;text-transform:uppercase}
+.page-title{font-family:Georgia,serif;font-size:30px;color:var(--lumi-dark);font-weight:700;margin:5px 0 4px}
+.page-subtitle{font-size:13px;color:var(--muted);margin:0}
+.date-chip{padding:9px 14px;border:1px solid var(--line);border-radius:30px;background:#fff;color:var(--lumi);font:13px Arial,sans-serif;white-space:nowrap}
+.dashboard-stat-card,.dashboard-panel,.dashboard-quick-card{border:1px solid rgba(240,227,233,.8);border-radius:16px;background:#fff;box-shadow:var(--shadow)}
+.dashboard-stat-card{height:100%;padding:20px;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease}
+.dashboard-stat-card:hover,.dashboard-panel:hover{box-shadow:0 12px 28px rgba(112,32,63,.10)}
+.dashboard-stat-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.dashboard-stat-label{color:var(--muted);font:600 12px Arial,sans-serif}
+.dashboard-stat-icon,.dashboard-quick-icon{display:grid;place-items:center;width:42px;height:42px;flex-shrink:0;border-radius:13px;background:var(--lumi-soft);color:var(--lumi);font-size:19px}
+.dashboard-stat-value{color:var(--lumi-dark);font:700 27px/1.2 Arial,sans-serif;margin:0 0 7px}
+.dashboard-stat-note{color:#9a8a92;font:11px Arial,sans-serif}
+.dashboard-quick-card{height:100%;padding:18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.dashboard-quick-title{color:var(--muted);font:600 13px Arial,sans-serif;margin-bottom:7px}
+.dashboard-quick-number{color:var(--lumi-dark);font:700 25px Arial,sans-serif;margin-bottom:7px}
+.dashboard-quick-link,.dashboard-panel-link{color:var(--lumi);text-decoration:none;font:700 12px Arial,sans-serif}
+.dashboard-quick-link:hover,.dashboard-panel-link:hover{color:var(--lumi-mid)}
+.dashboard-panel{padding:21px;margin-bottom:18px}
+.dashboard-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}
+.dashboard-panel-title{color:var(--lumi-dark);font:700 19px Georgia,serif;margin:0}
+.dashboard-panel-hint{color:var(--muted);font:11px Arial,sans-serif;margin-top:5px}
+.dashboard-chart-wrap{height:300px;position:relative}
+.dashboard-table{margin:0;color:var(--ink);font:12px Arial,sans-serif}
+.dashboard-table thead th{padding:12px;background:#fbf0f4;color:#7a2949;border:0;font:700 11px Arial,sans-serif;white-space:nowrap}
+.dashboard-table tbody td{padding:12px;border-color:#f4eaf0;color:#55464d;vertical-align:middle}
+.dashboard-table tbody tr:last-child td{border-bottom:0}
+.order-code{color:var(--lumi);font-weight:700}
+.customer-name{color:#45343c;font-weight:600}
+.sub-text{color:var(--muted);font-size:11px;margin-top:3px}
+.money{color:var(--lumi-dark);font-weight:700;white-space:nowrap}
+.status{display:inline-block;padding:5px 9px;border-radius:30px;font-size:11px;font-weight:700;white-space:nowrap}
+.status-success{background:#e8f6ee;color:#25834f}.status-danger{background:#fdebed;color:#bd3546}
+.status-info{background:#e8f3fb;color:#3476a8}.status-warning{background:#fff4dc;color:#9a6b12}
+.status-default{background:#f1edf0;color:#776a72}
+.stock-low{color:#a36b11;font-weight:700}.stock-out{color:#bd3546;font-weight:700}
+.empty-state{text-align:center;color:var(--muted);padding:24px!important}
+.mobile-menu{display:none;border:1px solid var(--line);background:#fff;color:var(--lumi);border-radius:10px;padding:8px 11px}
+.sidebar-backdrop{display:none}
+@media(max-width:991.98px){
+ .sidebar{transform:translateX(-100%);transition:transform .25s}
+ .sidebar.show{transform:translateX(0)}
+ .main-area{margin-left:0;padding:24px}
+ .mobile-menu{display:inline-flex}
+ .sidebar-backdrop.show{display:block;position:fixed;inset:0;background:rgba(35,15,25,.38);z-index:999}
 }
-.brand {
-    text-align: center;
-    margin: 0 -14px 20px;
-    padding: 27px 12px 23px;
-    border-bottom: 1px solid rgba(255,255,255,.16);
+@media(max-width:575.98px){
+ .main-area{padding:18px 14px 28px}
+ .topbar{align-items:flex-start}
+ .page-title{font-size:25px}
+ .dashboard-stat-card{padding:16px}
+ .dashboard-stat-value{font-size:23px}
+ .dashboard-panel{padding:15px}
+ .dashboard-panel-head{align-items:flex-start;flex-wrap:wrap}
+ .dashboard-chart-wrap{height:250px}
+ .dashboard-stat-value{font-size:23px}
 }
-.brand-name {
-    margin: 0;
-    color: #fff;
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 30px;
-    line-height: 1.35;
-    font-weight: 700;
-    letter-spacing: 1.4px;
-}
-.brand-sub {
-    margin-top: 7px;
-    color: rgba(255,255,255,.78);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 2.5px;
-}
-.menu-label {
-    margin: 24px 12px 10px;
-    color: rgba(255,255,255,.68);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-}
-.sidebar a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    gap: 12px;
-    margin: 5px 0;
-    padding: 11px 14px;
-    border-radius: 9px;
-    color: rgba(255,255,255,.9);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background .2s ease, transform .2s ease;
-}
-.sidebar a i { width: 19px; text-align: center; font-size: 16px; }
-.sidebar a:hover,
-.sidebar a.active {
-    background: rgba(255,255,255,.17);
-    color: #fff;
-    transform: translateX(2px);
-}
-
-.main-content {
-    min-width: 0;
-    padding: 32px clamp(18px, 3vw, 42px);
-    font-family: Arial, Helvetica, sans-serif;
-}
-.report-heading-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 15px;
-    flex-wrap: wrap;
-    margin-bottom: 25px;
-}
-.eyebrow {
-    margin-bottom: 8px;
-    color: var(--lb-rose);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 2px;
-}
-.page-title {
-    margin: 0 !important;
-    color: var(--lb-wine);
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: clamp(25px, 2.2vw, 32px);
-    font-weight: 700;
-    letter-spacing: -.3px;
-}
-.page-description {
-    margin: 8px 0 0;
-    color: var(--lb-muted);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 14px;
-}
-.report-date {
-    padding-top: 8px;
-    color: #51434a;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 14px;
-    white-space: nowrap;
-}
-
-.report-panel, .panel, .stat-card, .status-card {
-    border: 1px solid var(--lb-border);
-    border-radius: 15px;
-    background: #fff;
-    box-shadow: var(--lb-shadow);
-}
-.report-panel { margin-bottom: 24px; padding: 23px; }
-.report-panel h5, .report-panel h4, .panel-title {
-    color: var(--lb-wine);
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 19px;
-    font-weight: 700;
-}
-.report-panel p, .panel-subtitle {
-    color: var(--lb-muted);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 14px;
-}
-.section-heading {
-    margin: 28px 0 15px;
-    color: var(--lb-wine);
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 25px;
-    font-weight: 700;
-}
-
-.stat-card {
-    height: 100%;
-    padding: 21px !important;
-    overflow: hidden;
-    transition: transform .2s ease, box-shadow .2s ease;
-}
-.stat-card:hover, .status-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(92, 35, 58, .10);
-}
-.stat-card h6, .status-card .status-label {
-    margin-bottom: 11px;
-    color: var(--lb-muted);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-}
-.stat-card h3, .status-card .status-number {
-    margin: 0;
-    color: var(--lb-wine);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 29px;
-    font-weight: 700;
-}
-.status-card { height: 100%; padding: 18px; }
-.status-card .status-label { min-height: 32px; }
-.status-card .status-number { margin: 7px 0; }
-
-.form-label {
-    margin-bottom: 8px;
-    color: #634653;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 13px;
-    font-weight: 700;
-}
-.form-control, .form-select {
-    min-height: 42px;
-    border: 1px solid #e8d5dd;
-    border-radius: 9px;
-    color: var(--lb-text);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 14px;
-    box-shadow: none !important;
-}
-.form-control:focus, .form-select:focus {
-    border-color: var(--lb-rose);
-    box-shadow: 0 0 0 3px rgba(185,75,112,.12) !important;
-}
-.btn {
-    min-height: 38px;
-    border-radius: 9px;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 13px;
-    font-weight: 600;
-}
-.btn-pink, .btn-lumi {
-    padding: 10px 17px;
-    border: 1px solid var(--lb-wine);
-    background: var(--lb-wine);
-    color: #fff;
-}
-.btn-pink:hover, .btn-pink:focus, .btn-lumi:hover {
-    border-color: var(--lb-wine-dark);
-    background: var(--lb-wine-dark);
-    color: #fff;
-}
-.btn-reset {
-    border: 1px solid #d9cbd1;
-    background: #fff;
-    color: #66565d;
-}
-.btn-reset:hover { background: #fbf1f5; color: var(--lb-wine); }
-
-.table-responsive { border-radius: 10px; }
-.table {
-    margin-bottom: 0;
-    color: var(--lb-text);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 13px;
-}
-.table thead th, .report-table thead th {
-    padding: 14px 12px;
-    border-bottom: 1px solid var(--lb-border);
-    background: #fbf1f5;
-    color: var(--lb-wine);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 12px;
-    font-weight: 700;
-    white-space: nowrap;
-}
-.table tbody td, .report-table tbody td {
-    padding: 14px 12px;
-    border-color: #f4e8ed;
-    color: var(--lb-text);
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 13px;
-    vertical-align: middle;
-}
-.table-hover tbody tr:hover { background: #fff9fb; }
-.money { color: var(--lb-wine); font-weight: 700; white-space: nowrap; }
-.empty-state { color: var(--lb-muted) !important; padding: 25px !important; }
-.alert { border: 1px solid #f0cbd6; border-radius: 10px; }
-
-@media (max-width: 768px) {
-    .sidebar { min-height: auto; }
-    .main-content { padding: 22px 16px; }
-    .report-panel { padding: 16px; }
-    .report-heading-row { display: block; }
-    .report-date { padding-top: 12px; }
-}
-
-
 /* Thành phần riêng của Dashboard, dùng chung hệ màu và font với reports.php */
 .dashboard-stat-grid { margin-bottom: 24px; }
 .dashboard-stat-card, .dashboard-panel, .dashboard-quick-card {
@@ -421,51 +244,44 @@ body {
 }
 
 
-.sidebar a i { width:19px; text-align:center; font-size:16px; margin-right:8px; }
-@media (max-width: 767.98px) {
-    .container-fluid > .row { display:block; }
-    .sidebar { min-height:auto; }
-    .sidebar .brand { margin-bottom:8px; }
-    .sidebar a { display:inline-flex; min-height:36px; margin:3px 2px; padding:8px 10px; font-size:12px; }
-}
-
 </style>
 </head>
 <body>
-<div class="container-fluid">
-<div class="row">
-<div class="col-md-2 sidebar p-0">
-    <div class="brand">
-        <div class="brand-name">LUMI<br>BEAUTY</div>
-        <div class="brand-sub">ADMINISTRATION</div>
-    </div>
-    <div class="menu-label">TỔNG QUAN</div>
-    <a href="dashboard.php" class="active"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
-    <div class="menu-label">QUẢN LÝ HỆ THỐNG</div>
-    <?php if ($la_qtv): ?><a href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a><?php endif; ?>
-    <a href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a>
-    <a href="products.php"><i class="bi bi-bag"></i>Quản lý sản phẩm</a>
-    <?php if ($la_quan_ly): ?><a href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a><?php endif; ?>
-    <a href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a>
-    <a href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a>
-    <?php if ($la_quan_ly): ?>
-        <a href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a>
-        <a href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a>
-    <?php endif; ?>
-    <?php if ($la_qtv): ?><a href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý tài khoản</a><?php endif; ?>
-    <div class="menu-label">TÀI KHOẢN</div>
-    <a href="../index.php" target="_blank"><i class="bi bi-globe2"></i>Xem website</a>
-    <a href="logout.php"><i class="bi bi-box-arrow-right"></i>Đăng xuất</a>
-</div>
-<div class="col-md-10 main-content">
-    <header class="report-heading-row">
-        <div>
-            <div class="eyebrow">LUMI BEAUTY · ADMIN PANEL</div>
-            <h2 class="page-title">Tổng quan hệ thống</h2>
-            <p class="page-description">Theo dõi hoạt động kinh doanh và vận hành cửa hàng</p>
+<div class="admin-shell">
+    <aside class="sidebar" id="adminSidebar">
+        <div class="brand">
+            <div class="brand-name">LUMI BEAUTY</div>
+            <span class="brand-sub">ADMINISTRATION</span>
         </div>
-        <div class="report-date"><i class="bi bi-calendar3 me-2"></i><?= h(date('d/m/Y')) ?></div>
-    </header>
+        <div class="nav-caption">Tổng quan</div>
+        <a class="side-link active" href="dashboard.php"><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+        <div class="nav-caption mt-3">Quản lý hệ thống</div>
+        <?php if (has_permission('accounts', 'view')): ?><a class="side-link" href="accounts.php"><i class="bi bi-person-gear"></i>Quản lý nhân sự</a><?php endif; ?>
+        <?php if (has_permission('customers', 'view')): ?><a class="side-link" href="customers.php"><i class="bi bi-people"></i>Quản lý khách hàng</a><?php endif; ?>
+        <?php if (has_permission('products', 'view')): ?><a class="side-link" href="products.php"><i class="bi bi-bag-heart"></i>Quản lý sản phẩm</a><?php endif; ?>
+        <?php if (has_permission('categories', 'view')): ?><a class="side-link" href="categories.php"><i class="bi bi-tags"></i>Quản lý danh mục</a><?php endif; ?>
+        <?php if (has_permission('orders', 'view')): ?><a class="side-link" href="orders.php"><i class="bi bi-receipt"></i>Quản lý đơn hàng</a><?php endif; ?>
+        <?php if (has_permission('inventory', 'view')): ?><a class="side-link" href="inventory.php"><i class="bi bi-box-seam"></i>Quản lý kho hàng</a><?php endif; ?>
+        <?php if (has_permission('promotions', 'view')): ?><a class="side-link" href="promotions.php"><i class="bi bi-ticket-perforated"></i>Quản lý khuyến mãi</a><?php endif; ?>
+        <?php if (has_permission('reports', 'view')): ?><a class="side-link" href="reports.php"><i class="bi bi-bar-chart-line"></i>Báo cáo thống kê</a><?php endif; ?>
+        <div class="side-bottom">
+            <a class="side-link" href="../index.php" target="_blank"><i class="bi bi-globe2"></i>Xem website</a>
+            <a class="side-link" href="logout.php"><i class="bi bi-box-arrow-right"></i>Đăng xuất</a>
+        </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <main class="main-area">
+        <header class="topbar">
+            <div class="d-flex align-items-start gap-3">
+                <button class="mobile-menu" id="menuToggle" aria-label="Mở menu"><i class="bi bi-list fs-5"></i></button>
+                <div>
+                    <div class="eyebrow">Lumi Beauty · Admin panel</div>
+                    <h1 class="page-title">Tổng quan hệ thống</h1>
+                    <p class="page-subtitle">Theo dõi hoạt động kinh doanh và vận hành cửa hàng</p>
+                </div>
+            </div>
+            <div class="date-chip"><i class="bi bi-calendar3 me-2"></i><?= h(date('d/m/Y')) ?></div>
+        </header>
 
     <section class="mb-4">
         <div class="d-flex justify-content-between align-items-end mb-3"><div><h2 class="dashboard-panel-title">Chỉ số hoạt động</h2><div class="dashboard-panel-hint">Tổng hợp dữ liệu hiện có trong hệ thống</div></div></div>
@@ -473,17 +289,17 @@ body {
             <div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Khách hàng hoạt động</span><span class="dashboard-stat-icon"><i class="bi bi-people"></i></span></div><div class="dashboard-stat-value"><?= number_format($khach_hang) ?></div><div class="dashboard-stat-note">Tài khoản khách hàng đang hoạt động</div></div></div>
             <div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Sản phẩm</span><span class="dashboard-stat-icon"><i class="bi bi-bag-heart"></i></span></div><div class="dashboard-stat-value"><?= number_format($tong_san_pham) ?></div><div class="dashboard-stat-note">Tổng sản phẩm trong hệ thống</div></div></div>
             <div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Đơn hàng</span><span class="dashboard-stat-icon"><i class="bi bi-receipt"></i></span></div><div class="dashboard-stat-value"><?= number_format($tong_don_hang) ?></div><div class="dashboard-stat-note">Tổng đơn hàng đã ghi nhận</div></div></div>
-            <div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Doanh thu tích lũy</span><span class="dashboard-stat-icon"><i class="bi bi-cash-coin"></i></span></div><div class="dashboard-stat-value" style="font-size:clamp(18px,2vw,25px)"><?= number_format($doanh_thu) ?></div><div class="dashboard-stat-note">VNĐ · Chỉ tính đơn hoàn thành</div></div></div>
+            <?php if ($co_quyen_doanh_thu): ?><div class="col-6 col-xl-3"><div class="dashboard-stat-card"><div class="dashboard-stat-top"><span class="dashboard-stat-label">Doanh thu tích lũy</span><span class="dashboard-stat-icon"><i class="bi bi-cash-coin"></i></span></div><div class="dashboard-stat-value" style="font-size:clamp(18px,2vw,25px)"><?= number_format($doanh_thu) ?></div><div class="dashboard-stat-note">VNĐ · Chỉ tính đơn hoàn thành</div></div></div><?php endif; ?>
         </div>
     </section>
 
     <section class="mb-4"><div class="row g-3">
         <div class="col-md-4"><div class="dashboard-quick-card"><div><div class="dashboard-quick-title">Đơn hàng chờ xác nhận</div><div class="dashboard-quick-number"><?= number_format($don_cho) ?></div><a class="dashboard-quick-link" href="orders.php">Xem đơn hàng <i class="bi bi-arrow-right"></i></a></div><span class="dashboard-quick-icon"><i class="bi bi-clock-history"></i></span></div></div>
         <div class="col-md-4"><div class="dashboard-quick-card"><div><div class="dashboard-quick-title">Sản phẩm tồn kho thấp (≤ 5)</div><div class="dashboard-quick-number"><?= number_format($san_pham_het) ?></div><a class="dashboard-quick-link" href="inventory.php">Kiểm tra kho <i class="bi bi-arrow-right"></i></a></div><span class="dashboard-quick-icon"><i class="bi bi-box-seam"></i></span></div></div>
-        <div class="col-md-4"><div class="dashboard-quick-card"><div><div class="dashboard-quick-title">Nhân sự hoạt động</div><div class="dashboard-quick-number"><?= number_format($nhan_vien) ?></div><?php if ($la_qtv): ?><a class="dashboard-quick-link" href="accounts.php">Quản lý nhân sự <i class="bi bi-arrow-right"></i></a><?php else: ?><span class="sub-text">Nhân viên và quản lý</span><?php endif; ?></div><span class="dashboard-quick-icon"><i class="bi bi-person-badge"></i></span></div></div>
+        <?php if ($co_quyen_nhan_su): ?><div class="col-md-4"><div class="dashboard-quick-card"><div><div class="dashboard-quick-title">Nhân sự hoạt động</div><div class="dashboard-quick-number"><?= number_format($nhan_vien) ?></div><?php if ($la_qtv): ?><a class="dashboard-quick-link" href="accounts.php">Quản lý nhân sự <i class="bi bi-arrow-right"></i></a><?php else: ?><span class="sub-text">Nhân viên và quản lý</span><?php endif; ?></div><span class="dashboard-quick-icon"><i class="bi bi-person-badge"></i></span></div></div><?php endif; ?>
     </div></section>
 
-    <section class="dashboard-panel mb-4"><div class="dashboard-panel-head"><div><h2 class="dashboard-panel-title">Doanh thu theo tháng</h2><div class="dashboard-panel-hint">Thống kê các đơn hàng hoàn thành trong năm <?= h($nam) ?></div></div><span class="date-chip">Năm <?= h($nam) ?></span></div><div class="dashboard-chart-wrap"><canvas id="revenueChart"></canvas></div></section>
+    <?php if ($co_quyen_doanh_thu): ?><section class="dashboard-panel mb-4"><div class="dashboard-panel-head"><div><h2 class="dashboard-panel-title">Doanh thu theo tháng</h2><div class="dashboard-panel-hint">Thống kê các đơn hàng hoàn thành trong năm <?= h($nam) ?></div></div><span class="date-chip">Năm <?= h($nam) ?></span></div><div class="dashboard-chart-wrap"><canvas id="revenueChart"></canvas></div></section><?php endif; ?>
 
     <section class="dashboard-panel mb-4"><div class="dashboard-panel-head"><div><h2 class="dashboard-panel-title">Đơn hàng mới nhất</h2><div class="dashboard-panel-hint">Tối đa 8 đơn hàng được ghi nhận gần đây</div></div><a href="orders.php" class="dashboard-panel-link">Xem tất cả <i class="bi bi-arrow-up-right"></i></a></div>
         <div class="table-responsive"><table class="table dashboard-table align-middle"><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead><tbody>
@@ -506,9 +322,21 @@ body {
         </tbody></table></div>
     </section>
     <footer class="text-center pt-4"><small class="text-secondary">© <?= date('Y') ?> LUMI BEAUTY · Hệ thống quản trị</small></footer>
-</div>
+</main>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+(function () {
+    const sidebar = document.getElementById('adminSidebar');
+    const backdrop = document.getElementById('sidebarBackdrop');
+    const toggle = document.getElementById('menuToggle');
+    if (!sidebar || !backdrop || !toggle) return;
+    const closeMenu = () => { sidebar.classList.remove('show'); backdrop.classList.remove('show'); };
+    toggle.addEventListener('click', () => { sidebar.classList.toggle('show'); backdrop.classList.toggle('show'); });
+    backdrop.addEventListener('click', closeMenu);
+})();
+</script>
 </body>
 </html>

@@ -7,6 +7,21 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 require_once __DIR__ . '/includes/db.php';
 $conn->set_charset('utf8mb4');
 
+// Bảo đảm các cột theo dõi thanh toán tồn tại trước khi sử dụng.
+$paymentColumns = [
+    'payment_status' => "ALTER TABLE don_hang ADD COLUMN payment_status VARCHAR(30) NOT NULL DEFAULT 'cho_thanh_toan'",
+    'payment_confirmed_at' => "ALTER TABLE don_hang ADD COLUMN payment_confirmed_at DATETIME NULL DEFAULT NULL"
+];
+foreach ($paymentColumns as $columnName => $alterSql) {
+    $columnCheck = $conn->query("SHOW COLUMNS FROM don_hang LIKE '" . $conn->real_escape_string($columnName) . "'");
+    if ($columnCheck && $columnCheck->num_rows === 0) {
+        if (!$conn->query($alterSql)) {
+            throw new RuntimeException('Không thể khởi tạo cấu trúc thanh toán: ' . $conn->error);
+        }
+    }
+}
+
+
 function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
@@ -259,19 +274,23 @@ if (
                         ma_khuyen_mai_ap_dung,
                         tien_giam,
                         trang_thai,
-                        kho_da_xu_ly
+                        kho_da_xu_ly,
+                        payment_status,
+                        payment_confirmed_at
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 'cho_xac_nhan', 0)
+                    VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 'cho_xac_nhan', 0, ?, NULL)
                 ");
 
+                $paymentStatus = 'cho_thanh_toan';
                 $st->bind_param(
-                    'isssds',
+                    'isssdss',
                     $userId,
                     $name,
                     $phone,
                     $address,
                     $total,
-                    $payment
+                    $payment,
+                    $paymentStatus
                 );
 
                 $st->execute();
@@ -313,6 +332,20 @@ if (
                     $st->close();
                 }
 
+                // Tạo thông báo đơn hàng cho khách trong cùng giao dịch.
+                $tieuDeThongBao = 'Đặt hàng thành công';
+                $noiDungThongBao = 'LUMI BEAUTY đã tiếp nhận đơn hàng #' . $orderId .
+                    '. ' . ($payment === 'Chuyển khoản ngân hàng'
+                        ? 'Đơn hàng đang chờ cửa hàng kiểm tra thanh toán chuyển khoản.'
+                        : 'Bạn sẽ thanh toán khi nhận hàng (COD).');
+                $lienKetThongBao = 'my_orders.php';
+                $tb = $conn->prepare("INSERT INTO thong_bao (nguoi_dung_id, tieu_de, noi_dung, loai, lien_ket) VALUES (?, ?, ?, 'don_hang', ?)");
+                if ($tb) {
+                    $tb->bind_param('isss', $userId, $tieuDeThongBao, $noiDungThongBao, $lienKetThongBao);
+                    $tb->execute();
+                    $tb->close();
+                }
+
                 $conn->commit();
 
                 $_SESSION['gio_hang'] = [];
@@ -320,7 +353,15 @@ if (
                 $_SESSION['checkout_success'] =
                     'Đặt hàng thành công! Mã đơn hàng của bạn là #' .
                     $orderId .
-                    '. Đơn hàng đang chờ cửa hàng xác nhận.';
+                    '. ' . ($payment === 'Chuyển khoản ngân hàng' ? 'Vui lòng chuyển khoản theo mã QR; cửa hàng sẽ xác nhận sau khi kiểm tra tiền vào.' : 'Đơn hàng đang chờ cửa hàng xác nhận.');
+
+                // Lưu thông tin hiển thị QR sau khi chuyển hướng.
+                $_SESSION['checkout_last_order'] = [
+                    'order_id' => $orderId,
+                    'payment' => $payment,
+                    'total' => $total,
+                    'status' => 'cho_xac_nhan_thanh_toan'
+                ];
 
                 header('Location: checkout.php?success=' . $orderId);
                 exit;
@@ -446,6 +487,9 @@ if (
 /* THÔNG BÁO ĐẶT HÀNG */
 $successMsg = $_SESSION['checkout_success'] ?? '';
 unset($_SESSION['checkout_success']);
+$lastOrderInfo = $_SESSION['checkout_last_order'] ?? [];
+$showOrderQr = (int)($lastOrderInfo['order_id'] ?? 0) === $successOrderId
+    && ($lastOrderInfo['payment'] ?? '') === 'Chuyển khoản ngân hàng';
 
 /* LẤY ĐÁNH GIÁ CỦA SẢN PHẨM */
 $reviewsByProduct = [];
@@ -659,6 +703,29 @@ body {
     border-radius: 12px;
     padding: 15px;
 }
+.qr-payment-box {
+    border: 1px solid #f0dce5;
+    background: #fff8fb;
+    border-radius: 16px;
+    padding: 20px;
+    margin-top: 18px;
+}
+.qr-payment-image {
+    display: block;
+    width: min(100%, 330px);
+    height: auto;
+    margin: 12px auto;
+    border: 1px solid #eee;
+    border-radius: 12px;
+    background: #fff;
+}
+.qr-detail {
+    background: #fff;
+    border: 1px dashed #d99ab7;
+    border-radius: 10px;
+    padding: 11px 14px;
+    overflow-wrap: anywhere;
+}
 </style>
 </head>
 
@@ -704,7 +771,60 @@ body {
             <strong>#<?= (int)$_GET['success'] ?></strong>
         </p>
 
-        <p class="muted mb-0">
+        <?php if ($showOrderQr): ?>
+            <div class="qr-payment-box">
+                <div class="text-center">
+                    <span class="badge text-bg-warning">Chờ quản trị viên xác nhận thanh toán</span>
+                    <h5 class="heading mt-3">Quét mã QR để chuyển khoản</h5>
+                    <p class="muted small">Mở ứng dụng ngân hàng, quét mã QR bên dưới và kiểm tra kỹ thông tin trước khi chuyển.</p>
+                </div>
+
+                <img
+                    class="qr-payment-image"
+                    src="assets/images/qr_thanh_toan_lumi.png"
+                    alt="Mã QR nhận tiền LUMI BEAUTY"
+                    onerror="this.style.display='none';document.getElementById('qrMissingNotice').style.display='block';"
+                >
+                <div id="qrMissingNotice" class="alert alert-danger small" style="display:none">
+                    Chưa tìm thấy ảnh QR. Hãy đặt ảnh QR bạn đã gửi vào thư mục assets/images/ và đặt tên là qr_thanh_toan_lumi.png.
+                </div>
+
+                <div class="row g-2 mt-2">
+                    <div class="col-6">
+                        <div class="qr-detail h-100">
+                            <small class="muted d-block">Số tiền cần chuyển</small>
+                            <strong class="price fs-5"><?= money_vn($lastOrderInfo['total'] ?? 0) ?></strong>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="qr-detail h-100">
+                            <small class="muted d-block">Chủ tài khoản trên QR</small>
+                            <strong>NGUYEN THI YEN NHI</strong>
+                            <small class="muted d-block mt-1">Đối chiếu tên người nhận hiển thị trên ứng dụng ngân hàng trước khi chuyển.</small>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="qr-detail">
+                            <small class="muted d-block">Nội dung chuyển khoản</small>
+                            <strong id="qrTransferContent">LUMI<?= (int)$successOrderId ?></strong>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="navigator.clipboard.writeText('LUMI<?= (int)$successOrderId ?>').then(()=>this.innerText='Đã sao chép')">Sao chép</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="alert alert-warning small mt-3 mb-0">
+                    Sau khi chuyển khoản, vui lòng giữ lại xác nhận giao dịch. Đơn hàng vẫn ở trạng thái chờ cho đến khi nhân viên kiểm tra tiền thực nhận và xác nhận thủ công. Chỉ khi quản trị viên xác nhận đã nhận đủ tiền, hệ thống mới thông báo thanh toán thành công. QR tĩnh có thể không tự điền số tiền và nội dung; vui lòng đối chiếu trước khi chuyển.
+                </div>
+            </div>
+        <?php else: ?>
+            <div class="alert alert-info mt-3">
+                <strong>Trạng thái:</strong> Đơn hàng đang chờ cửa hàng xác nhận.
+                <?php if (($lastOrderInfo['payment'] ?? '') === 'COD'): ?>
+                    Bạn thanh toán khi nhận hàng.
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+
+        <p class="muted mt-3 mb-0">
             Sau khi đơn hàng được giao và chuyển sang trạng thái
             Hoàn thành, bạn có thể gửi đánh giá cho sản phẩm.
         </p>
@@ -909,12 +1029,11 @@ body {
                             <i class="bi bi-bank me-2"></i>
 
                             <strong>
-                                Chuyển khoản ngân hàng
+                                Thanh toán online
                             </strong>
 
                             <small class="d-block muted">
-                                Cửa hàng sẽ hướng dẫn thông tin chuyển khoản
-                                sau khi xác nhận
+                                Quét mã QR sau khi đặt hàng để chuyển khoản
                             </small>
                         </span>
 

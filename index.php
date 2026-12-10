@@ -18,6 +18,34 @@ $is_logged_in = isset($_SESSION["nguoi_dung_id"]);
 $ho_ten = $_SESSION["ho_ten"] ?? "";
 $vai_tro = $_SESSION["vai_tro"] ?? "";
 
+// Lấy ID danh mục con theo tên để liên kết từ menu trang chủ
+// đến đúng danh sách sản phẩm, thay vì chỉ tìm kiếm từ khóa.
+$menuDanhMucConIds = [];
+$sqlMenuDanhMuc = "
+    SELECT id, ten_danh_muc
+    FROM danh_muc
+    WHERE danh_muc_cha_id IN (8, 9, 10, 11, 12)
+      AND trang_thai = 'hoat_dong'
+";
+$resultMenuDanhMuc = $conn->query($sqlMenuDanhMuc);
+if ($resultMenuDanhMuc) {
+    while ($rowMenu = $resultMenuDanhMuc->fetch_assoc()) {
+        $tenMenu = mb_strtolower(trim($rowMenu['ten_danh_muc']), 'UTF-8');
+        $menuDanhMucConIds[$tenMenu] = (int)$rowMenu['id'];
+    }
+}
+
+// Tạo URL lọc theo ID danh mục con. Nếu tên chưa tồn tại trong DB,
+// dùng từ khóa làm phương án dự phòng để không tạo liên kết ID=0.
+function urlDanhMucConTrangChu($menuDanhMucConIds, $tenDanhMuc, $tuKhoaDuPhong = '')
+{
+    $key = mb_strtolower(trim($tenDanhMuc), 'UTF-8');
+    if (!empty($menuDanhMucConIds[$key])) {
+        return 'pages/products.php?danh_muc_con=' . (int)$menuDanhMucConIds[$key];
+    }
+    return 'pages/products.php?keyword=' . rawurlencode($tuKhoaDuPhong !== '' ? $tuKhoaDuPhong : $tenDanhMuc);
+}
+
 // Sản phẩm được truy vấn riêng theo từng danh mục ở phần nội dung trang chủ.
 
 // Đếm số sản phẩm trong giỏ hàng
@@ -419,12 +447,21 @@ a {
     padding: 16px;
 }
 
+/* TÊN SẢN PHẨM */
 .product-name {
-    min-height: 42px;
-    color: #45343d;
+    min-height: 44px;
+    color: #49313d;
+    font-family: "Segoe UI", sans-serif;
     font-size: 14px;
-    font-weight: 650;
-    line-height: 1.5;
+    font-weight: 600;
+    line-height: 1.6;
+    letter-spacing: 0.15px;
+    margin-bottom: 8px;
+    transition: color .25s ease;
+}
+
+.product-card:hover .product-name {
+    color: #c34d80;
 }
 
 .product-price {
@@ -432,6 +469,41 @@ a {
     font-size: 18px;
     font-weight: 800;
     margin: 8px 0 4px;
+}
+
+/* GIÁ GỐC VÀ GIÁ KHUYẾN MÃI TRÊN THẺ SẢN PHẨM */
+.product-price-box {
+    margin: 8px 0 10px;
+    min-height: 48px;
+}
+.product-price {
+    color: var(--pink-dark);
+    font-size: 18px;
+    font-weight: 800;
+    margin: 0 0 3px;
+}
+.product-old-price {
+    display: inline-block;
+    color: #9b8b93;
+    font-size: 12px;
+    text-decoration: line-through;
+    margin-right: 6px;
+}
+.product-discount {
+    display: inline-block;
+    padding: 3px 7px;
+    border-radius: 20px;
+    background: #fff0f6;
+    color: #b42368;
+    font-size: 10px;
+    font-weight: 800;
+    vertical-align: 1px;
+}
+.product-promo-note {
+    display: block;
+    color: #c04478;
+    font-size: 10px;
+    margin-top: 2px;
 }
 
 .product-stock {
@@ -828,6 +900,61 @@ a {
     cursor: not-allowed;
 }
 
+/* DANH MỤC CON TRÊN TRANG CHỦ */
+.subcategory-section {
+    margin-top: 30px;
+}
+
+.subcategory-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 17px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #f2e5eb;
+}
+
+.subcategory-heading h3 {
+    margin: 0;
+    color: #54283e;
+    font-size: 19px;
+    font-weight: 750;
+}
+
+.subcategory-heading a {
+    color: #d63384;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.subcategory-heading a:hover {
+    color: #a91e62;
+}
+
+.subcategory-section .product-card {
+    height: 100%;
+}
+
+.subcategory-section .product-image-wrap {
+    display: block;
+}
+
+.subcategory-section .product-image-wrap img {
+    object-fit: contain;
+}
+
+@media(max-width: 575px) {
+    .subcategory-heading h3 {
+        font-size: 16px;
+    }
+
+    .subcategory-section {
+        margin-top: 23px;
+    }
+}
+
 </style>
 </head>
 
@@ -853,7 +980,7 @@ a {
                             </a>
 
                             <ul class="dropdown-menu dropdown-menu-end">
-                                <li><a class="dropdown-item" href="profile.php">Tài khoản của tôi</a></li>
+                                <li><a class="dropdown-item" href="pages/profile.php">Tài khoản của tôi</a></li>
                                 <li><a class="dropdown-item" href="my_orders.php">Đơn hàng của tôi</a></li>
                                 <li><a class="dropdown-item" href="logout.php">Đăng xuất</a></li>
                             </ul>
@@ -939,59 +1066,59 @@ a {
                                 <div class="col-12 col-md">
                                     <div class="mega-title">Skin Care</div>
 
-                                    <a class="sub-link" href="pages/products.php?keyword=Sua%20rua%20mat">Sữa rửa mặt</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Toner">Toner</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Serum">Serum</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Kem%20duong%20am">Kem dưỡng ẩm</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Kem%20chong%20nang">Kem chống nắng</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Mat%20na">Mặt nạ</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Sữa rửa mặt', 'Sua rua mat'), ENT_QUOTES, 'UTF-8') ?>">Sữa rửa mặt</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Toner'), ENT_QUOTES, 'UTF-8') ?>">Toner</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Serum'), ENT_QUOTES, 'UTF-8') ?>">Serum</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Kem dưỡng ẩm', 'Kem duong am'), ENT_QUOTES, 'UTF-8') ?>">Kem dưỡng ẩm</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Kem chống nắng', 'Kem chong nang'), ENT_QUOTES, 'UTF-8') ?>">Kem chống nắng</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Mặt nạ', 'Mat na'), ENT_QUOTES, 'UTF-8') ?>">Mặt nạ</a>
                                 </div>
 
                                 <!-- MAKEUP -->
                                 <div class="col-12 col-md">
                                     <div class="mega-title">Makeup</div>
 
-                                    <a class="sub-link" href="pages/products.php?keyword=Kem%20nen">Kem nền</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Phan%20phu">Phấn phủ</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Son%20moi">Son môi</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Ma%20hong">Má hồng</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Ke%20mat">Kẻ mắt</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Mascara">Mascara</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Bang%20mau%20mat">Bảng màu mắt</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Kem nền', 'Kem nen'), ENT_QUOTES, 'UTF-8') ?>">Kem nền</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Phấn phủ', 'Phan phu'), ENT_QUOTES, 'UTF-8') ?>">Phấn phủ</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Son môi', 'Son moi'), ENT_QUOTES, 'UTF-8') ?>">Son môi</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Má hồng', 'Ma hong'), ENT_QUOTES, 'UTF-8') ?>">Má hồng</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Kẻ mắt', 'Ke mat'), ENT_QUOTES, 'UTF-8') ?>">Kẻ mắt</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Mascara'), ENT_QUOTES, 'UTF-8') ?>">Mascara</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Bảng màu mắt', 'Bang mau mat'), ENT_QUOTES, 'UTF-8') ?>">Bảng màu mắt</a>
                                 </div>
 
                                 <!-- BODY & HAIR -->
                                 <div class="col-12 col-md">
                                     <div class="mega-title">Chăm sóc cơ thể & tóc</div>
 
-                                    <a class="sub-link" href="pages/products.php?keyword=Sua%20tam">Sữa tắm</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Tay%20te%20bao%20chet%20body">Tẩy tế bào chết body</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Duong%20the">Dưỡng thể</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Dau%20goi">Dầu gội</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Dau%20xa">Dầu xả</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Tinh%20dau%20duong%20toc">Tinh dầu dưỡng tóc</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Sữa tắm', 'Sua tam'), ENT_QUOTES, 'UTF-8') ?>">Sữa tắm</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Tẩy tế bào chết body', 'Tay te bao chet body'), ENT_QUOTES, 'UTF-8') ?>">Tẩy tế bào chết body</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Dưỡng thể', 'Duong the'), ENT_QUOTES, 'UTF-8') ?>">Dưỡng thể</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Dầu gội', 'Dau goi'), ENT_QUOTES, 'UTF-8') ?>">Dầu gội</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Dầu xả', 'Dau xa'), ENT_QUOTES, 'UTF-8') ?>">Dầu xả</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Tinh dầu dưỡng tóc', 'Tinh dau duong toc'), ENT_QUOTES, 'UTF-8') ?>">Tinh dầu dưỡng tóc</a>
                                 </div>
 
                                 <!-- PERFUME -->
                                 <div class="col-12 col-md">
                                     <div class="mega-title">Nước hoa & hương thơm</div>
 
-                                    <a class="sub-link" href="pages/products.php?keyword=Nuoc%20hoa%20chiet">Nước hoa chiết</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Nuoc%20hoa%20fullsize">Nước hoa fullsize</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Body%20mist">Xịt Body Mist</a>
-                                    <a class="sub-link" href="pages/products.php?keyword=Nen%20thom">Nến thơm</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Nước hoa chiết', 'Nuoc hoa chiet'), ENT_QUOTES, 'UTF-8') ?>">Nước hoa chiết</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Nước hoa fullsize', 'Nuoc hoa fullsize'), ENT_QUOTES, 'UTF-8') ?>">Nước hoa fullsize</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Body mist', 'Body mist'), ENT_QUOTES, 'UTF-8') ?>">Xịt Body Mist</a>
+                                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Nến thơm', 'Nen thom'), ENT_QUOTES, 'UTF-8') ?>">Nến thơm</a>
                                 </div>
 
                 <!-- ACCESSORIES -->
                 <div class="col-12 col-md">
                     <div class="mega-title">Dụng cụ & phụ kiện</div>
 
-                    <a class="sub-link" href="pages/products.php?keyword=Co%20trang%20diem">Cọ trang điểm</a>
-                    <a class="sub-link" href="pages/products.php?keyword=Bong%20mut">Bông mút</a>
-                    <a class="sub-link" href="pages/products.php?keyword=Kep%20bam%20mi">Kẹp bấm mi</a>
-                    <a class="sub-link" href="pages/products.php?keyword=May%20rua%20mat">Máy rửa mặt</a>
-                    <a class="sub-link" href="pages/products.php?keyword=Bong%20tay%20trang">Bông tẩy trang</a>
-                    <a class="sub-link" href="pages/products.php?keyword=Set%20qua%20tang">Hộp/set quà tặng làm đẹp</a>
+                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Cọ trang điểm', 'Co trang diem'), ENT_QUOTES, 'UTF-8') ?>">Cọ trang điểm</a>
+                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Bông mút', 'Bong mut'), ENT_QUOTES, 'UTF-8') ?>">Bông mút</a>
+                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Kẹp bấm mi', 'Kep bam mi'), ENT_QUOTES, 'UTF-8') ?>">Kẹp bấm mi</a>
+                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Máy rửa mặt', 'May rua mat'), ENT_QUOTES, 'UTF-8') ?>">Máy rửa mặt</a>
+                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Bông tẩy trang', 'Bong tay trang'), ENT_QUOTES, 'UTF-8') ?>">Bông tẩy trang</a>
+                    <a class="sub-link" href="<?= htmlspecialchars(urlDanhMucConTrangChu($menuDanhMucConIds, 'Hộp/set quà tặng làm đẹp', 'Set qua tang'), ENT_QUOTES, 'UTF-8') ?>">Hộp/set quà tặng làm đẹp</a>
                 </div>
 
                             </div>
@@ -1000,10 +1127,6 @@ a {
 
                     <li class="nav-item">
                         <a class="nav-link" href="pages/promotions.php">Khuyến mãi</a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a class="nav-link" href="#thuong-hieu">Thương hiệu</a>
                     </li>
 
                     <li class="nav-item">
@@ -1136,262 +1259,497 @@ a {
         </div>
     </section>    <!-- DANH SÁCH SẢN PHẨM -->
 
+
+
 <?php
-// Năm danh mục cha đã được tạo trong bảng danh_muc.
-$nhom_san_pham = [
-    [
-        'ten' => 'Skin Care',
-        'mo_ta' => 'Chăm sóc và nuôi dưỡng làn da mỗi ngày'
-    ],
-    [
-        'ten' => 'Makeup',
-        'mo_ta' => 'Tỏa sáng với những sản phẩm trang điểm yêu thích'
-    ],
-    [
-        'ten' => 'Chăm sóc cơ thể & tóc',
-        'mo_ta' => 'Chăm sóc toàn diện từ làn da đến mái tóc'
-    ],
-    [
-        'ten' => 'Nước hoa & hương thơm',
-        'mo_ta' => 'Lưu giữ dấu ấn riêng bằng hương thơm tinh tế'
-    ],
-    [
-        'ten' => 'Dụng cụ & phụ kiện',
-        'mo_ta' => 'Hoàn thiện quy trình làm đẹp của bạn'
-    ]
+// ============================================
+// DANH MỤC CHA
+// ============================================
+
+$nhom_san_pham = [];
+
+$sqlDanhMucCha = "
+    SELECT id, ten_danh_muc, mo_ta
+    FROM danh_muc
+    WHERE id IN (8, 9, 10, 11, 12)
+      AND danh_muc_cha_id IS NULL
+      AND trang_thai = 'hoat_dong'
+    ORDER BY FIELD(id, 8, 9, 10, 11, 12)
+";
+
+$resultDanhMucCha = $conn->query($sqlDanhMucCha);
+
+if ($resultDanhMucCha) {
+    while ($row = $resultDanhMucCha->fetch_assoc()) {
+        $nhom_san_pham[] = $row;
+    }
+}
+
+// ============================================
+// ÁNH XẠ DANH MỤC CŨ VÀ MỚI
+// ============================================
+
+$mapDanhMucCha = [
+    8  => [1, 8],   // Skin Care
+    9  => [2, 9],   // Makeup
+    10 => [10],     // Body & Hair
+    11 => [11],     // Perfume
+    12 => [12]      // Tools & Accessories
 ];
 
-// Lấy sản phẩm theo danh mục cha thông qua danh mục con.
-function laySanPhamTheoNhom($conn, $tenDanhMucCha) {
-    $sql = "SELECT
-                sp.id,
-                sp.ten_san_pham,
-                sp.gia,
-                sp.so_luong,
-                sp.hinh_anh,
-                dm.ten_danh_muc AS ten_danh_muc_con
-            FROM san_pham sp
-            INNER JOIN danh_muc dm
-                ON sp.danh_muc_id = dm.id
-            INNER JOIN danh_muc cha
-                ON dm.danh_muc_cha_id = cha.id
-            WHERE cha.ten_danh_muc = ?
-              AND cha.trang_thai = 'hoat_dong'
-              AND dm.trang_thai = 'hoat_dong'
-              AND sp.trang_thai = 'dang_ban'
-            ORDER BY sp.id DESC
-            LIMIT 4";
+// ============================================
+// LẤY DANH MỤC CON CỦA TỪNG NHÓM
+// ============================================
+
+function layDanhMucConTrangChu($conn, $idChaList)
+{
+    if (empty($idChaList)) {
+        return [];
+    }
+
+    $placeholders = implode(',', array_fill(0, count($idChaList), '?'));
+    $types = str_repeat('i', count($idChaList));
+
+    $sql = "
+        SELECT id, ten_danh_muc
+        FROM danh_muc
+        WHERE danh_muc_cha_id IN ($placeholders)
+          AND trang_thai = 'hoat_dong'
+        ORDER BY id ASC
+    ";
 
     $stmt = $conn->prepare($sql);
+
     if (!$stmt) {
-        return false;
+        return [];
     }
 
-    $stmt->bind_param('s', $tenDanhMucCha);
-    if (!$stmt->execute()) {
-        $stmt->close();
-        return false;
-    }
+    $stmt->bind_param($types, ...$idChaList);
+    $stmt->execute();
 
     $result = $stmt->get_result();
-    $sanPham = $result ? $result->fetch_all(MYSQLI_ASSOC) : [];
+    $danhMucCon = $result
+        ? $result->fetch_all(MYSQLI_ASSOC)
+        : [];
+
+    $stmt->close();
+
+    return $danhMucCon;
+}
+
+// ============================================
+// LẤY SẢN PHẨM RIÊNG CHO TỪNG DANH MỤC CON
+// ============================================
+
+function laySanPhamTheoDanhMucCon($conn, $idDanhMucCon)
+{
+    $sql = "
+        SELECT
+            sp.id,
+            sp.ten_san_pham,
+            sp.danh_muc_id,
+            sp.gia,
+            sp.gia_goc,
+            sp.gia_khuyen_mai,
+            sp.so_luong,
+            sp.hinh_anh,
+            sp.thuong_hieu,
+            dm.ten_danh_muc AS ten_danh_muc_con
+        FROM san_pham sp
+        INNER JOIN danh_muc dm
+            ON dm.id = sp.danh_muc_id
+        WHERE sp.danh_muc_id = ?
+          AND sp.trang_thai = 'dang_ban'
+        ORDER BY sp.ngay_tao DESC, sp.id DESC
+        LIMIT 4
+    ";
+
+    $stmt = $conn->prepare($sql);
+
+    if (!$stmt) {
+        return [];
+    }
+
+    $stmt->bind_param('i', $idDanhMucCon);
+    $stmt->execute();
+
+    $result = $stmt->get_result();
+
+    $sanPham = $result
+        ? $result->fetch_all(MYSQLI_ASSOC)
+        : [];
+
     $stmt->close();
 
     return $sanPham;
 }
 ?>
 
-<!-- DANH SÁCH 5 NHÓM SẢN PHẨM -->
+<!-- ==========================================
+     HIỂN THỊ SẢN PHẨM THEO TỪNG DANH MỤC CON
+========================================== -->
+
 <section class="section-wrap">
     <div class="container">
 
-        <?php foreach ($nhom_san_pham as $index => $nhom): ?>
+        <?php foreach ($nhom_san_pham as $nhom): ?>
 
             <?php
-            $ds_san_pham = laySanPhamTheoNhom(
-                $conn,
-                $nhom['ten']
-            );
+                $idCha = (int)$nhom['id'];
+
+                $idChaList = $mapDanhMucCha[$idCha] ?? [$idCha];
+
+                $danhMucConList = layDanhMucConTrangChu(
+                    $conn,
+                    $idChaList
+                );
             ?>
 
-            <div class="product-category-section mb-5">
+            <div class="product-category-section">
 
+                <!-- TIÊU ĐỀ DANH MỤC CHA -->
                 <div class="category-heading">
-
                     <div>
                         <span class="section-kicker">
                             LUMI BEAUTY COLLECTION
                         </span>
 
                         <h2>
-                            <?= htmlspecialchars($nhom['ten'], ENT_QUOTES, 'UTF-8') ?>
+                            <?= htmlspecialchars(
+                                $nhom['ten_danh_muc'],
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>
                         </h2>
 
                         <p>
-                            <?= htmlspecialchars($nhom['mo_ta'], ENT_QUOTES, 'UTF-8') ?>
+                            <?= htmlspecialchars(
+                                $nhom['mo_ta'] ?? 'Khám phá bộ sưu tập làm đẹp tại LUMI BEAUTY',
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>
                         </p>
                     </div>
 
                     <a
-                        href="pages/products.php"
+                        href="pages/products.php?danh_muc=<?= $idCha ?>"
                         class="category-view-all"
                     >
                         Xem tất cả
                         <i class="bi bi-arrow-right"></i>
                     </a>
-
                 </div>
 
-                <div class="row g-3 g-lg-4">
+                <!-- CÁC DANH MỤC CON -->
+                <?php if (!empty($danhMucConList)): ?>
 
-                    <?php if (is_array($ds_san_pham) && count($ds_san_pham) > 0): ?>
+                    <?php foreach ($danhMucConList as $danhMucCon): ?>
 
-                        <?php foreach ($ds_san_pham as $sp): ?>
+                        <?php
+                            $idDanhMucCon = (int)$danhMucCon['id'];
 
-                            <?php
-                            $ten_sp = htmlspecialchars(
-                                $sp['ten_san_pham'],
-                                ENT_QUOTES,
-                                'UTF-8'
+                            $dsSanPham = laySanPhamTheoDanhMucCon(
+                                $conn,
+                                $idDanhMucCon
                             );
+                        ?>
 
-                            $hinh_anh = trim((string)$sp['hinh_anh']);
+                        <div class="subcategory-section">
 
-                            $duong_dan_anh = 'assets/images/' . rawurlencode($hinh_anh);
-                            ?>
+                            <!-- TÊN DANH MỤC CON -->
+                            <div class="subcategory-heading">
 
-                            <div class="col-6 col-md-4 col-lg-3">
+                                <h3>
+                                    <?= htmlspecialchars(
+                                        $danhMucCon['ten_danh_muc'],
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    ) ?>
+                                </h3>
 
-                                <article class="product-card">
-
-                                    <a
-                                        href="pages/product-detail.php?id=<?= (int)$sp['id'] ?>"
-                                        class="product-image-wrap"
-                                    >
-
-                                        <span class="product-badge">
-                                            LUMI BEAUTY
-                                        </span>
-
-                                        <img
-                                            src="<?= htmlspecialchars($duong_dan_anh, ENT_QUOTES, 'UTF-8') ?>"
-                                            alt="<?= $ten_sp ?>"
-                                            loading="lazy"
-                                            onerror="this.onerror=null;this.src='https://placehold.co/600x600/fff0f6/a91e62?text=LUMI+BEAUTY';"
-                                        >
-
-                                    </a>
-
-                                    <div class="product-info">
-
-                                        <div class="product-category-name">
-                                            <?= htmlspecialchars($sp['ten_danh_muc_con'], ENT_QUOTES, 'UTF-8') ?>
-                                        </div>
-
-                                        <div class="product-name">
-                                            <?= $ten_sp ?>
-                                        </div>
-
-                                        <div class="product-price">
-                                            <?= number_format((float)$sp['gia'], 0, ',', '.') ?>₫
-                                        </div>
-
-                                        <div class="product-stock">
-                                            <?php if ((int)$sp['so_luong'] > 0): ?>
-                                                <i class="bi bi-check-circle text-success"></i> Còn hàng
-                                            <?php else: ?>
-                                                <i class="bi bi-x-circle text-danger"></i> Tạm hết hàng
-                                            <?php endif; ?>
-                                        </div>
-
-                                        <!-- NUT MUA HANG: giu nguyen chuc nang hien tai -->
-                                        
-<!-- NUT MUA NGAY -->
-<form method="POST"
-      action="cart.php"
-      class="product-buy-form">
-
-    <input type="hidden"
-           name="csrf_token"
-           value="<?= htmlspecialchars($_SESSION['csrf_cart'], ENT_QUOTES, 'UTF-8') ?>">
-
-    <input type="hidden"
-           name="action"
-           value="buy_now">
-
-    <input type="hidden"
-           name="san_pham_id"
-           value="<?= (int)$sp['id'] ?>">
-
-    <input type="hidden"
-           name="so_luong"
-           value="1">
-
-    <button type="submit"
-            class="btn-buy-product"
-            <?= (int)$sp['so_luong'] <= 0 ? 'disabled' : '' ?>>
-
-        <i class="bi bi-bag-check"></i>
-        Mua ngay
-
-    </button>
-
-</form>
-
-
-<!-- NUT THEM GIO HANG -->
-<form method="POST"
-      action="cart.php"
-      class="product-add-cart-form">
-
-    <input type="hidden"
-           name="csrf_token"
-           value="<?= htmlspecialchars($_SESSION['csrf_cart'], ENT_QUOTES, 'UTF-8') ?>">
-
-    <input type="hidden"
-           name="action"
-           value="add">
-
-    <input type="hidden"
-           name="san_pham_id"
-           value="<?= (int)$sp['id'] ?>">
-
-    <input type="hidden"
-           name="so_luong"
-           value="1">
-
-    <button type="submit"
-            class="btn-product"
-            <?= (int)$sp['so_luong'] <= 0 ? 'disabled' : '' ?>>
-
-        <i class="bi bi-cart-plus"></i>
-        Thêm giỏ hàng
-
-    </button>
-
-</form>
-
-
-
-                                    </div>
-
-                                </article>
+                                <a
+                                    href="pages/products.php?danh_muc=<?= $idCha ?>&danh_muc_con=<?= $idDanhMucCon ?>"
+                                >
+                                    Xem tất cả
+                                    <i class="bi bi-arrow-right"></i>
+                                </a>
 
                             </div>
 
-                        <?php endforeach; ?>
+                            <!-- DANH SÁCH SẢN PHẨM -->
+                            <?php if (!empty($dsSanPham)): ?>
 
-                    <?php else: ?>
+                                <div class="row g-3 g-lg-4">
 
-                        <div class="col-12">
-                            <div class="empty-products">
-                                Chưa có sản phẩm thuộc danh mục này.
-                            </div>
+                                    <?php foreach ($dsSanPham as $sp): ?>
+
+                                        <?php
+                                            $tenSP = htmlspecialchars(
+                                                $sp['ten_san_pham'],
+                                                ENT_QUOTES,
+                                                'UTF-8'
+                                            );
+
+                                            $hinhAnh = trim(
+                                                (string)($sp['hinh_anh'] ?? '')
+                                            );
+
+                                            $hinhAnh = str_replace(
+                                                '\\',
+                                                '/',
+                                                $hinhAnh
+                                            );
+
+                                            if (
+                                                $hinhAnh !== '' &&
+                                                strpos($hinhAnh, '/') === false
+                                            ) {
+                                                $hinhAnh = 'products/' . $hinhAnh;
+                                            }
+
+                                            $cacDoanDuongDan = array_map(
+                                                'rawurlencode',
+                                                explode('/', $hinhAnh)
+                                            );
+
+                                            $duongDanAnh = 'assets/images/' .
+                                                implode('/', $cacDoanDuongDan);
+                                        ?>
+
+                                        <div class="col-6 col-md-4 col-lg-3">
+
+                                            <article class="product-card">
+
+                                                <!-- HÌNH ẢNH -->
+                                                <a
+                                                    href="pages/product-detail.php?id=<?= (int)$sp['id'] ?>"
+                                                    class="product-image-wrap"
+                                                >
+
+                                                    <span class="product-badge">
+                                                        LUMI BEAUTY
+                                                    </span>
+
+                                                    <?php if ($hinhAnh !== ''): ?>
+
+                                                        <img
+                                                            src="<?= htmlspecialchars(
+                                                                $duongDanAnh,
+                                                                ENT_QUOTES,
+                                                                'UTF-8'
+                                                            ) ?>"
+                                                            alt="<?= $tenSP ?>"
+                                                            loading="lazy"
+                                                            onerror="this.onerror=null;this.src='https://placehold.co/600x600/fff0f6/a91e62?text=LUMI+BEAUTY';"
+                                                        >
+
+                                                    <?php else: ?>
+
+                                                        <img
+                                                            src="https://placehold.co/600x600/fff0f6/a91e62?text=LUMI+BEAUTY"
+                                                            alt="Chưa có hình ảnh"
+                                                            loading="lazy"
+                                                        >
+
+                                                    <?php endif; ?>
+
+                                                </a>
+
+                                                <!-- THÔNG TIN SẢN PHẨM -->
+                                                <div class="product-info">
+
+                                                    <div class="product-category-name">
+                                                        <?= htmlspecialchars(
+                                                            $danhMucCon['ten_danh_muc'],
+                                                            ENT_QUOTES,
+                                                            'UTF-8'
+                                                        ) ?>
+                                                    </div>
+
+                                                    <div class="product-name">
+                                                        <?= $tenSP ?>
+                                                    </div>
+
+                                                    <?php
+                                                        $giaHienTai = (float)($sp['gia'] ?? 0);
+                                                        $giaGoc = (float)($sp['gia_goc'] ?? 0);
+                                                        $giaKhuyenMai = (float)($sp['gia_khuyen_mai'] ?? 0);
+
+                                                        $dangGiamGia = (
+                                                            $giaKhuyenMai > 0 &&
+                                                            $giaGoc > 0 &&
+                                                            $giaKhuyenMai < $giaGoc
+                                                        );
+
+                                                        if ($dangGiamGia) {
+                                                            $giaHienThi = $giaKhuyenMai;
+                                                            $phanTramGiam = (int)round(
+                                                                (($giaGoc - $giaKhuyenMai) / $giaGoc) * 100
+                                                            );
+                                                        } else {
+                                                            $giaHienThi = $giaHienTai;
+                                                            $phanTramGiam = 0;
+                                                        }
+                                                    ?>
+
+                                                    <div class="product-price-box">
+                                                        <div class="product-price">
+                                                            <?= number_format($giaHienThi, 0, ',', '.') ?>₫
+                                                        </div>
+
+                                                        <?php if ($dangGiamGia): ?>
+                                                            <div>
+                                                                <span class="product-old-price">
+                                                                    <?= number_format($giaGoc, 0, ',', '.') ?>₫
+                                                                </span>
+                                                                <span class="product-discount">
+                                                                    -<?= $phanTramGiam ?>%
+                                                                </span>
+                                                            </div>
+                                                            <small class="product-promo-note">
+                                                                <i class="bi bi-tags-fill"></i>
+                                                                Giá ưu đãi
+                                                            </small>
+                                                        <?php endif; ?>
+                                                    </div>
+
+                                                    <div class="product-stock">
+
+                                                        <?php if ((int)$sp['so_luong'] > 0): ?>
+
+                                                            <i class="bi bi-check-circle text-success"></i>
+                                                            Còn hàng
+
+                                                        <?php else: ?>
+
+                                                            <i class="bi bi-x-circle text-danger"></i>
+                                                            Tạm hết hàng
+
+                                                        <?php endif; ?>
+
+                                                    </div>
+
+                                                    <!-- MUA NGAY -->
+                                                    <form
+                                                        method="POST"
+                                                        action="cart.php"
+                                                        class="product-buy-form"
+                                                    >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="csrf_token"
+                                                            value="<?= htmlspecialchars(
+                                                                $_SESSION['csrf_cart'],
+                                                                ENT_QUOTES,
+                                                                'UTF-8'
+                                                            ) ?>"
+                                                        >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="action"
+                                                            value="buy_now"
+                                                        >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="san_pham_id"
+                                                            value="<?= (int)$sp['id'] ?>"
+                                                        >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="so_luong"
+                                                            value="1"
+                                                        >
+
+                                                        <button
+                                                            type="submit"
+                                                            class="btn-buy-product"
+                                                            <?= (int)$sp['so_luong'] <= 0 ? 'disabled' : '' ?>
+                                                        >
+                                                            <i class="bi bi-bag-check"></i>
+                                                            Mua ngay
+                                                        </button>
+
+                                                    </form>
+
+                                                    <!-- THÊM GIỎ HÀNG -->
+                                                    <form
+                                                        method="POST"
+                                                        action="cart.php"
+                                                        class="product-add-cart-form"
+                                                    >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="csrf_token"
+                                                            value="<?= htmlspecialchars(
+                                                                $_SESSION['csrf_cart'],
+                                                                ENT_QUOTES,
+                                                                'UTF-8'
+                                                            ) ?>"
+                                                        >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="action"
+                                                            value="add"
+                                                        >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="san_pham_id"
+                                                            value="<?= (int)$sp['id'] ?>"
+                                                        >
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="so_luong"
+                                                            value="1"
+                                                        >
+
+                                                        <button
+                                                            type="submit"
+                                                            class="btn-product"
+                                                            <?= (int)$sp['so_luong'] <= 0 ? 'disabled' : '' ?>
+                                                        >
+                                                            <i class="bi bi-cart-plus"></i>
+                                                            Thêm giỏ hàng
+                                                        </button>
+
+                                                    </form>
+
+                                                </div>
+
+                                            </article>
+
+                                        </div>
+
+                                    <?php endforeach; ?>
+
+                                </div>
+
+                            <?php else: ?>
+
+                                <div class="empty-products">
+                                    Danh mục này hiện chưa có sản phẩm.
+                                </div>
+
+                            <?php endif; ?>
+
                         </div>
 
-                    <?php endif; ?>
+                    <?php endforeach; ?>
 
-                </div>
+                <?php else: ?>
+
+                    <div class="empty-products">
+                        Chưa có danh mục con trong nhóm này.
+                    </div>
+
+                <?php endif; ?>
 
             </div>
 
@@ -1418,17 +1776,7 @@ function laySanPhamTheoNhom($conn, $tenDanhMucCha) {
 
             </div>
 
-            <div class="col-lg-2 col-md-6" id="thuong-hieu">
-
-                <h6>Thương hiệu</h6>
-
-                <p>Các thương hiệu mỹ phẩm</p>
-                <p>Sản phẩm chính hãng</p>
-                <p>Khám phá bộ sưu tập</p>
-
-            </div>
-
-            <div class="col-lg-3 col-md-6">
+            <div class="col-lg-4 col-md-6">
 
                 <h6>Hỗ trợ khách hàng</h6>
 
@@ -1442,7 +1790,7 @@ function laySanPhamTheoNhom($conn, $tenDanhMucCha) {
 
             </div>
 
-            <div class="col-lg-3 col-md-6">
+            <div class="col-lg-4 col-md-6">
 
                 <h6>Liên hệ với chúng tôi</h6>
 
