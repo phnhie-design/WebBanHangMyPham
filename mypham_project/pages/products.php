@@ -1,0 +1,445 @@
+<?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+require_once __DIR__ . '/../includes/db.php';
+
+function e($value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+if (!isset($_SESSION['gio_hang']) || !is_array($_SESSION['gio_hang'])) {
+    $_SESSION['gio_hang'] = [];
+}
+if (empty($_SESSION['csrf_cart'])) {
+    $_SESSION['csrf_cart'] = bin2hex(random_bytes(32));
+}
+
+$tu_khoa = trim($_GET['q'] ?? '');
+$danh_muc_id = max(0, (int)($_GET['danh_muc'] ?? 0));
+$sap_xep = $_GET['sap_xep'] ?? 'moi_nhat';
+$gia_tu = isset($_GET['gia_tu']) && $_GET['gia_tu'] !== '' ? max(0, (float)$_GET['gia_tu']) : null;
+$gia_den = isset($_GET['gia_den']) && $_GET['gia_den'] !== '' ? max(0, (float)$_GET['gia_den']) : null;
+
+$so_sp_gio = 0;
+foreach ($_SESSION['gio_hang'] as $sl) {
+    $so_sp_gio += max(0, (int)$sl);
+}
+
+/* Chỉ lấy 5 danh mục CHA đang hoạt động để hiển thị thành một hàng ngang. */
+$danh_muc_list = [];
+$sql_dm = "SELECT id, ten_danh_muc
+           FROM danh_muc
+           WHERE trang_thai = 'hoat_dong'
+             AND (danh_muc_cha_id IS NULL OR danh_muc_cha_id = 0)
+           ORDER BY ten_danh_muc ASC
+           LIMIT 5";
+$result_dm = $conn->query($sql_dm);
+if ($result_dm) {
+    while ($row = $result_dm->fetch_assoc()) {
+        $row['id'] = (int)$row['id'];
+        $danh_muc_list[] = $row;
+    }
+}
+
+/* Chỉ chấp nhận lựa chọn thuộc 5 danh mục cha đang hiển thị. */
+$parent_ids = array_column($danh_muc_list, 'id');
+if ($danh_muc_id > 0 && !in_array($danh_muc_id, $parent_ids, true)) {
+    $danh_muc_id = 0;
+}
+
+// Khi chọn danh mục cha, tải các danh mục con trực thuộc để khách tiếp tục chọn.
+$danh_muc_con_id = max(0, (int)($_GET['danh_muc_con'] ?? 0));
+$danh_muc_con_list = [];
+if ($danh_muc_id > 0) {
+    $stmt_con = $conn->prepare("SELECT id, ten_danh_muc FROM danh_muc
+                                WHERE trang_thai = 'hoat_dong' AND danh_muc_cha_id = ?
+                                ORDER BY ten_danh_muc ASC");
+    if ($stmt_con) {
+        $stmt_con->bind_param('i', $danh_muc_id);
+        $stmt_con->execute();
+        $rs_con = $stmt_con->get_result();
+        while ($row_con = $rs_con->fetch_assoc()) {
+            $row_con['id'] = (int)$row_con['id'];
+            $danh_muc_con_list[] = $row_con;
+        }
+        $stmt_con->close();
+    }
+}
+$child_ids = array_column($danh_muc_con_list, 'id');
+if ($danh_muc_con_id > 0 && !in_array($danh_muc_con_id, $child_ids, true)) {
+    $danh_muc_con_id = 0;
+}
+
+/*
+ * Theo database web_mypham.sql:
+ * san_pham.trang_thai dùng giá trị 'dang_ban',
+ * không phải 'hoat_dong'.
+ */
+$sql = "SELECT sp.id, sp.ten_san_pham, sp.danh_muc_id, sp.gia,
+               sp.so_luong, sp.mo_ta, sp.hinh_anh, sp.thuong_hieu,
+               sp.dung_tich, dm.ten_danh_muc
+        FROM san_pham sp
+        LEFT JOIN danh_muc dm ON dm.id = sp.danh_muc_id
+        WHERE sp.trang_thai = 'dang_ban'
+          AND sp.so_luong > 0";
+
+$params = [];
+$types = '';
+
+if ($tu_khoa !== '') {
+    $sql .= " AND (sp.ten_san_pham LIKE ? OR sp.thuong_hieu LIKE ?)";
+    $keyword = '%' . $tu_khoa . '%';
+    $params[] = $keyword;
+    $params[] = $keyword;
+    $types .= 'ss';
+}
+if ($danh_muc_con_id > 0) {
+    // Chọn một danh mục con: chỉ hiển thị sản phẩm thuộc danh mục con đó.
+    $sql .= " AND sp.danh_muc_id = ?";
+    $params[] = $danh_muc_con_id;
+    $types .= 'i';
+} elseif ($danh_muc_id > 0) {
+    // Chọn danh mục cha: hiển thị sản phẩm gắn trực tiếp với cha và các danh mục con.
+    $sql .= " AND (
+        sp.danh_muc_id = ?
+        OR sp.danh_muc_id IN (
+            SELECT dm_con.id FROM danh_muc dm_con
+            WHERE dm_con.danh_muc_cha_id = ? AND dm_con.trang_thai = 'hoat_dong'
+        )
+    )";
+    $params[] = $danh_muc_id;
+    $params[] = $danh_muc_id;
+    $types .= 'ii';
+}
+if ($gia_tu !== null) {
+    $sql .= " AND sp.gia >= ?";
+    $params[] = $gia_tu;
+    $types .= 'd';
+}
+if ($gia_den !== null) {
+    $sql .= " AND sp.gia <= ?";
+    $params[] = $gia_den;
+    $types .= 'd';
+}
+
+switch ($sap_xep) {
+    case 'gia_tang':
+        $sql .= " ORDER BY sp.gia ASC, sp.id DESC";
+        break;
+    case 'gia_giam':
+        $sql .= " ORDER BY sp.gia DESC, sp.id DESC";
+        break;
+    case 'ten_az':
+        $sql .= " ORDER BY sp.ten_san_pham ASC";
+        break;
+    default:
+        $sql .= " ORDER BY sp.id DESC";
+        $sap_xep = 'moi_nhat';
+        break;
+}
+
+$stmt = $conn->prepare($sql);
+if (!$stmt) {
+    die('Không thể tải danh sách sản phẩm. Vui lòng kiểm tra cấu hình cơ sở dữ liệu.');
+}
+if ($params) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$result_sp = $stmt->get_result();
+$san_pham_list = [];
+while ($row = $result_sp->fetch_assoc()) {
+    $san_pham_list[] = $row;
+}
+$stmt->close();
+
+$tong_san_pham = count($san_pham_list);
+$baseImages = '../assets/images/';
+
+/* Chuẩn hóa tên ảnh: chỉ cho phép đường dẫn tương đối trong thư mục ảnh */
+function productImage(string $filename, string $base): string {
+    $filename = trim($filename);
+    if ($filename === '') {
+        return $base . 'no-image.png';
+    }
+    if (preg_match('~^(https?:)?//~i', $filename)) {
+        return $filename;
+    }
+    return $base . ltrim(str_replace('\\', '/', $filename), '/');
+}
+?>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sản phẩm | LUMI BEAUTY</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+:root{
+    --lumi:#8e244d;--lumi-dark:#70203f;--lumi-mid:#b83b68;
+    --lumi-soft:#f8e8ef;--page:#fff7fa;--ink:#33252c;
+    --muted:#887982;--line:#f0e3e9;--white:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);font-family:Arial,sans-serif;color:var(--ink)}
+.site-header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.header-inner{min-height:82px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{font-family:Georgia,serif;color:var(--lumi-dark);font-size:27px;font-weight:bold;letter-spacing:2px;text-decoration:none;line-height:1}
+.brand small{display:block;font:700 9px Arial,sans-serif;letter-spacing:3px;text-align:center;color:var(--muted);margin-top:6px}
+.nav-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.nav-btn{border:1px solid var(--line);border-radius:999px;padding:9px 15px;text-decoration:none;color:var(--lumi-dark);font-size:13px;background:#fff}
+.nav-btn:hover,.nav-btn.active{background:var(--lumi);border-color:var(--lumi);color:#fff}
+.hero{padding:38px 0 25px;background:linear-gradient(115deg,#fff1f6,#fff9fb 60%,#f8e8ef)}
+.eyebrow{font-size:11px;letter-spacing:2.2px;text-transform:uppercase;color:var(--lumi-mid);font-weight:700}
+.hero h1{font-family:Georgia,serif;color:var(--lumi-dark);font-size:clamp(30px,4vw,43px);font-weight:bold;margin:9px 0}
+.hero p{color:var(--muted);margin:0;max-width:620px}
+.hero-note{display:inline-flex;align-items:center;gap:8px;margin-top:18px;color:var(--lumi-dark);font-size:13px;background:#fff;padding:9px 14px;border-radius:999px;border:1px solid var(--line)}
+.section-title{font-family:Georgia,serif;color:var(--lumi-dark);font-size:25px;font-weight:bold}
+.filter-panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 8px 24px rgba(112,32,63,.04)}
+.form-label{font-size:12px;color:var(--muted);font-weight:700}
+.form-control,.form-select{min-height:44px;border-color:var(--line);border-radius:10px;font-size:14px}
+.form-control:focus,.form-select:focus{border-color:#c87997;box-shadow:0 0 0 .2rem rgba(142,36,77,.1)}
+.btn-lumi{background:var(--lumi);border:1px solid var(--lumi);color:#fff;border-radius:10px;font-weight:700;padding:10px 16px}
+.btn-lumi:hover{background:var(--lumi-dark);border-color:var(--lumi-dark);color:#fff}
+.btn-outline-lumi{border:1px solid var(--lumi);color:var(--lumi);border-radius:10px;font-weight:700;padding:9px 14px}
+.btn-outline-lumi:hover{background:var(--lumi);color:#fff}
+.result-line{color:var(--muted);font-size:13px}
+.product-card{height:100%;background:#fff;border:1px solid var(--line);border-radius:17px;overflow:hidden;transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column}
+.product-card:hover{transform:translateY(-5px);box-shadow:0 13px 28px rgba(112,32,63,.11)}
+.product-image-wrap{position:relative;background:#fff1f6;overflow:hidden}
+.product-img{display:block;width:100%;height:245px;object-fit:cover;transition:transform .35s}
+.product-card:hover .product-img{transform:scale(1.035)}
+.image-placeholder{height:245px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#b58a9b;gap:8px}
+.stock-tag{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.94);color:var(--lumi-dark);font-size:10px;font-weight:700;padding:6px 9px;border-radius:999px}
+.product-body{padding:15px;display:flex;flex-direction:column;flex:1}
+.category{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--lumi-mid);font-weight:700;margin-bottom:7px}
+.product-name{font-size:15px;line-height:1.4;font-weight:700;color:var(--ink);min-height:42px;margin:0}
+.product-meta{font-size:11px;color:var(--muted);margin-top:7px;min-height:16px}
+.product-description{font-size:12px;line-height:1.5;color:#786a71;margin:9px 0 0;min-height:36px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.category-child-list{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;padding:3px 2px 12px;scrollbar-width:thin;scrollbar-color:#c98ba4 #f8e8ef}
+.category-child{flex:0 0 calc(20% - 10px);min-width:150px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--lumi-dark);font-size:12px;font-weight:700;text-decoration:none;text-align:center;white-space:nowrap;transition:.2s}
+.category-child:hover,.category-child.active{background:var(--lumi);border-color:var(--lumi);color:#fff;box-shadow:0 5px 14px rgba(142,36,77,.14)}
+.subcategory-panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:17px 18px;margin-top:14px;box-shadow:0 7px 20px rgba(112,32,63,.04)}
+.subcategory-title{font-size:13px;font-weight:700;color:var(--lumi-dark);margin:0 0 11px}
+.subcategory-list{display:flex;flex-wrap:wrap;gap:9px}
+.subcategory-link{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--lumi-dark);font-size:12px;font-weight:600;text-decoration:none;transition:.2s}
+.subcategory-link:hover,.subcategory-link.active{background:var(--lumi-soft);border-color:#d9a2b7;color:var(--lumi)}
+
+.catalog-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:26px;align-items:start}
+.catalog-sidebar{position:sticky;top:100px;min-width:0}
+.sidebar-box{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 8px 24px rgba(112,32,63,.04)}
+.sidebar-heading{font-family:Georgia,serif;color:var(--lumi-dark);font-size:19px;font-weight:700;margin:0 0 14px}
+.sidebar-category-list{display:flex;flex-direction:column;gap:7px}
+.sidebar-category{display:flex;align-items:center;gap:9px;padding:10px 11px;border-radius:10px;text-decoration:none;color:var(--lumi-dark);font-size:13px;font-weight:700;border:1px solid transparent}
+.sidebar-category:hover,.sidebar-category.active{background:var(--lumi-soft);border-color:#edcfdb;color:var(--lumi)}
+.sidebar-subcategories{margin:2px 0 7px 15px;padding-left:12px;border-left:2px solid #f0dce5;display:flex;flex-direction:column;gap:4px}
+.sidebar-subcategory{padding:7px 9px;border-radius:8px;text-decoration:none;color:var(--muted);font-size:12px}
+.sidebar-subcategory:hover,.sidebar-subcategory.active{background:#fff3f7;color:var(--lumi);font-weight:700}
+.sidebar-form .form-label{margin-bottom:6px}.sidebar-form .form-control,.sidebar-form .form-select{min-height:41px}
+.catalog-content{min-width:0}.catalog-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:18px}
+.catalog-products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.catalog-products .product-item{min-width:0}
+@media(max-width:991px){.catalog-layout{grid-template-columns:240px minmax(0,1fr);gap:16px}.catalog-products{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){.catalog-layout{grid-template-columns:1fr}.catalog-sidebar{position:static}.catalog-products{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.catalog-heading{align-items:flex-start;flex-direction:column}}
+
+@media(max-width:767px){.category-child{flex-basis:42%;min-width:140px}}
+.product-topline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.product-stock-dot{width:7px;height:7px;display:inline-block;border-radius:50%;background:#32966b;margin-right:5px}
+.price{font-size:19px;font-weight:800;color:var(--lumi);margin-top:12px}
+.stock{font-size:11px;color:var(--muted);margin:5px 0 13px}
+.card-actions{margin-top:auto;display:grid;gap:8px}
+.card-actions .btn{font-size:12px}
+.empty-state{background:#fff;border:1px dashed #dfbdcb;border-radius:18px;padding:55px 20px;text-align:center}
+.empty-icon{width:66px;height:66px;border-radius:50%;background:var(--lumi-soft);color:var(--lumi);display:grid;place-items:center;font-size:27px;margin:0 auto 16px}
+.site-footer{background:var(--lumi-dark);color:#fff;margin-top:65px;padding:34px 0 22px}
+.footer-brand{font-family:Georgia,serif;font-size:25px;letter-spacing:2px}
+.footer-muted{color:#f0dce4;font-size:13px}
+.footer-bottom{border-top:1px solid rgba(255,255,255,.18);margin-top:24px;padding-top:16px;color:#e8cbd7;font-size:11px}
+@media(max-width:575px){
+ .header-inner{padding:14px 0;align-items:flex-start;flex-direction:column}
+ .nav-actions{width:100%;gap:6px}.nav-btn{padding:8px 11px;font-size:12px}
+ .product-img,.image-placeholder{height:175px}
+ .product-body{padding:11px}.product-name{font-size:13px;min-height:38px}
+ .price{font-size:16px}.card-actions .btn{padding:8px 5px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<header class="site-header">
+    <div class="container header-inner">
+        <a href="../index.php" class="brand">LUMI BEAUTY<small>YOUR BEAUTY DESTINATION</small></a>
+        <nav class="nav-actions" aria-label="Điều hướng chính">
+            <a href="../index.php" class="nav-btn"><i class="bi bi-house-door me-1"></i>Trang chủ</a>
+            <a href="products.php" class="nav-btn active"><i class="bi bi-grid me-1"></i>Sản phẩm</a>
+            <a href="../cart.php" class="nav-btn"><i class="bi bi-bag me-1"></i>Giỏ hàng (<?= (int)$so_sp_gio ?>)</a>
+            <?php if (isset($_SESSION['nguoi_dung_id'])): ?>
+                <a href="../profile.php" class="nav-btn"><i class="bi bi-person me-1"></i>Tài khoản</a>
+                <a href="../my_orders.php" class="nav-btn"><i class="bi bi-receipt me-1"></i>Đơn hàng</a>
+            <?php else: ?>
+                <a href="../login.php" class="nav-btn">Đăng nhập</a>
+            <?php endif; ?>
+        </nav>
+    </div>
+</header>
+
+<section class="hero">
+    <div class="container">
+        <div class="eyebrow">LUMI BEAUTY · BEAUTY COLLECTION</div>
+        <h1>Khám phá sản phẩm</h1>
+        <p>Lựa chọn những sản phẩm làm đẹp phù hợp với nhu cầu chăm sóc và phong cách của bạn.</p>
+        <div class="hero-note"><i class="bi bi-stars"></i> Chăm sóc sắc đẹp · Tỏa sáng mỗi ngày</div>
+    </div>
+</section>
+
+<main class="container py-4 py-lg-5">
+    <div class="catalog-layout">
+        <aside class="catalog-sidebar" aria-label="Bộ lọc sản phẩm">
+            <section class="sidebar-box">
+                <h2 class="sidebar-heading"><i class="bi bi-grid me-2"></i>Danh mục</h2>
+                <nav class="sidebar-category-list">
+                    <a class="sidebar-category <?= $danh_muc_id === 0 ? 'active' : '' ?>" href="products.php">
+                        <i class="bi bi-grid-1x2"></i>Tất cả sản phẩm
+                    </a>
+                    <?php foreach ($danh_muc_list as $dm_cha): ?>
+                        <a class="sidebar-category <?= $danh_muc_id === (int)$dm_cha['id'] ? 'active' : '' ?>" href="products.php?danh_muc=<?= (int)$dm_cha['id'] ?>">
+                            <i class="bi bi-chevron-right"></i><?= e($dm_cha['ten_danh_muc']) ?>
+                        </a>
+                        <?php if ($danh_muc_id === (int)$dm_cha['id'] && $danh_muc_con_list): ?>
+                            <div class="sidebar-subcategories">
+                                <a class="sidebar-subcategory <?= $danh_muc_con_id === 0 ? 'active' : '' ?>" href="products.php?danh_muc=<?= (int)$dm_cha['id'] ?>">Tất cả trong danh mục</a>
+                                <?php foreach ($danh_muc_con_list as $dm_con): ?>
+                                    <a class="sidebar-subcategory <?= $danh_muc_con_id === (int)$dm_con['id'] ? 'active' : '' ?>" href="products.php?danh_muc=<?= (int)$dm_cha['id'] ?>&danh_muc_con=<?= (int)$dm_con['id'] ?>">
+                                        <?= e($dm_con['ten_danh_muc']) ?>
+                                    </a>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </nav>
+            </section>
+
+            <section class="sidebar-box sidebar-form">
+                <h2 class="sidebar-heading"><i class="bi bi-funnel me-2"></i>Lọc sản phẩm</h2>
+                <form method="GET" action="products.php" class="d-grid gap-3">
+                    <?php if ($danh_muc_id > 0): ?><input type="hidden" name="danh_muc" value="<?= $danh_muc_id ?>"><?php endif; ?>
+                    <?php if ($danh_muc_con_id > 0): ?><input type="hidden" name="danh_muc_con" value="<?= $danh_muc_con_id ?>"><?php endif; ?>
+                    <div>
+                        <label class="form-label" for="q">Tìm kiếm</label>
+                        <input id="q" type="search" name="q" class="form-control" placeholder="Tên hoặc thương hiệu..." value="<?= e($tu_khoa) ?>">
+                    </div>
+                    <div>
+                        <label class="form-label" for="gia_tu">Giá từ (đ)</label>
+                        <input id="gia_tu" type="number" min="0" name="gia_tu" class="form-control" placeholder="0" value="<?= $gia_tu !== null ? e($gia_tu) : '' ?>">
+                    </div>
+                    <div>
+                        <label class="form-label" for="gia_den">Giá đến (đ)</label>
+                        <input id="gia_den" type="number" min="0" name="gia_den" class="form-control" placeholder="Không giới hạn" value="<?= $gia_den !== null ? e($gia_den) : '' ?>">
+                    </div>
+                    <div>
+                        <label class="form-label" for="sap_xep">Sắp xếp theo</label>
+                        <select id="sap_xep" name="sap_xep" class="form-select">
+                            <option value="moi_nhat" <?= $sap_xep === 'moi_nhat' ? 'selected' : '' ?>>Mới nhất</option>
+                            <option value="gia_tang" <?= $sap_xep === 'gia_tang' ? 'selected' : '' ?>>Giá thấp đến cao</option>
+                            <option value="gia_giam" <?= $sap_xep === 'gia_giam' ? 'selected' : '' ?>>Giá cao đến thấp</option>
+                            <option value="ten_az" <?= $sap_xep === 'ten_az' ? 'selected' : '' ?>>Tên A - Z</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-lumi"><i class="bi bi-search me-1"></i>Áp dụng bộ lọc</button>
+                    <a href="products.php" class="btn btn-outline-lumi">Xóa bộ lọc</a>
+                </form>
+            </section>
+        </aside>
+
+        <section class="catalog-content" id="danh-sach-san-pham">
+            <div class="catalog-heading">
+                <div>
+                    <div class="eyebrow">BỘ SƯU TẬP LUMI</div>
+                    <h1 class="section-title mb-0"><?= $danh_muc_con_id > 0 ? 'Sản phẩm theo danh mục con' : ($danh_muc_id > 0 ? 'Sản phẩm theo danh mục' : 'Tất cả sản phẩm') ?></h1>
+                </div>
+                <div class="result-line">Tìm thấy <strong><?= $tong_san_pham ?></strong> sản phẩm</div>
+            </div>
+    <div class="catalog-products">
+    <?php if (!$san_pham_list): ?>
+        <div class="product-item" style="grid-column:1/-1">
+            <div class="empty-state">
+                <div class="empty-icon"><i class="bi bi-bag-x"></i></div>
+                <h3 class="section-title" style="font-size:22px">Chưa tìm thấy sản phẩm</h3>
+                <p class="text-secondary mb-3">Bạn thử thay đổi từ khóa hoặc chọn danh mục khác nhé.</p>
+                <a href="products.php" class="btn btn-lumi">Xem tất cả sản phẩm</a>
+            </div>
+        </div>
+    <?php else: ?>
+        <?php foreach ($san_pham_list as $sp): ?>
+            <?php
+                $img = trim((string)($sp['hinh_anh'] ?? ''));
+                $imagePath = productImage($img, $baseImages);
+                $detailUrl = 'product-detail.php?id=' . (int)$sp['id'];
+            ?>
+            <div class="product-item">
+                <article class="product-card">
+                    <div class="product-image-wrap">
+                        <span class="stock-tag"><i class="bi bi-check-circle me-1"></i>Còn hàng</span>
+                        <?php if ($img !== ''): ?>
+                            <img src="<?= e($imagePath) ?>" class="product-img" alt="<?= e($sp['ten_san_pham']) ?>" loading="lazy" onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex';">
+                            <div class="image-placeholder" style="display:none"><i class="bi bi-image fs-2"></i><span>Chưa có hình ảnh</span></div>
+                        <?php else: ?>
+                            <div class="image-placeholder"><i class="bi bi-image fs-2"></i><span>Chưa có hình ảnh</span></div>
+                        <?php endif; ?>
+                    </div>
+                    <div class="product-body">
+                        <div class="product-topline"><div class="category mb-0"><?= e($sp['ten_danh_muc'] ?: 'Sản phẩm làm đẹp') ?></div><span class="text-success" style="font-size:10px;font-weight:700"><i class="bi bi-check-circle-fill me-1"></i>Sẵn hàng</span></div>
+                        <h3 class="product-name"><?= e($sp['ten_san_pham']) ?></h3>
+                        <div class="product-meta">
+                            <?php if (!empty($sp['thuong_hieu'])): ?><?= e($sp['thuong_hieu']) ?><?php endif; ?>
+                            <?php if (!empty($sp['dung_tich'])): ?><?= !empty($sp['thuong_hieu']) ? ' · ' : '' ?><?= e($sp['dung_tich']) ?><?php endif; ?>
+                        </div>
+                        <p class="product-description"><?= e(trim(strip_tags((string)($sp['mo_ta'] ?? ''))) !== '' ? trim(strip_tags((string)$sp['mo_ta'])) : 'Sản phẩm chăm sóc sắc đẹp được lựa chọn tại LUMI BEAUTY.') ?></p>
+                        <div class="price"><?= number_format((float)$sp['gia'], 0, ',', '.') ?> đ</div>
+                        <div class="stock">Còn <?= (int)$sp['so_luong'] ?> sản phẩm</div>
+                        <div class="card-actions">
+                            <a href="<?= e($detailUrl) ?>" class="btn btn-outline-lumi w-100">Xem chi tiết</a>
+                            <form action="../cart.php" method="POST">
+                                <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_cart']) ?>">
+                                <input type="hidden" name="action" value="add">
+                                <input type="hidden" name="san_pham_id" value="<?= (int)$sp['id'] ?>">
+                                <input type="hidden" name="so_luong" value="1">
+                                <button type="submit" class="btn btn-lumi w-100"><i class="bi bi-bag-plus me-1"></i>Thêm vào giỏ</button>
+                            </form>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        <?php endforeach; ?>
+    <?php endif; ?>
+    </div>
+
+        </section>
+    </div>
+</main>
+
+<footer class="site-footer">
+    <div class="container">
+        <div class="row gy-3 align-items-start">
+            <div class="col-md-5">
+                <div class="footer-brand">LUMI BEAUTY</div>
+                <p class="footer-muted mt-2 mb-0">YOUR BEAUTY DESTINATION</p>
+                <p class="footer-muted mt-2 mb-0">Chăm sóc sắc đẹp - Tỏa sáng mỗi ngày.</p>
+            </div>
+            <div class="col-md-4">
+                <h6 class="fw-bold">Hỗ trợ khách hàng</h6>
+                <div class="footer-muted">Tư vấn sản phẩm · Hướng dẫn mua hàng · Theo dõi đơn hàng</div>
+            </div>
+            <div class="col-md-3">
+                <h6 class="fw-bold">Kết nối với LUMI</h6>
+                <div class="footer-muted"><i class="bi bi-heart me-1"></i> Cảm ơn bạn đã lựa chọn LUMI BEAUTY</div>
+            </div>
+        </div>
+        <div class="footer-bottom text-center">© <?= date('Y') ?> LUMI BEAUTY. All rights reserved.</div>
+    </div>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
