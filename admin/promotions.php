@@ -113,6 +113,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $gia_tri = (float)($_POST['gia_tri'] ?? 0);
                 $don_toi_thieu = (float)($_POST['don_hang_toi_thieu'] ?? 0);
+                $giam_toi_da_input = (float)($_POST['giam_toi_da'] ?? 0);
+                $giam_toi_da = $giam_toi_da_input > 0 ? $giam_toi_da_input : null;
+                $so_luong_ma = max(0, (int)($_POST['so_luong_ma'] ?? 0));
+                $moi_khach_mot_lan = isset($_POST['moi_khach_mot_lan']) ? 1 : 0;
 
                 $ngay_bat_dau = isset($_POST['ngay_bat_dau']) && is_string($_POST['ngay_bat_dau']) ? $_POST['ngay_bat_dau'] : '';
                 $ngay_ket_thuc = isset($_POST['ngay_ket_thuc']) && is_string($_POST['ngay_ket_thuc']) ? $_POST['ngay_ket_thuc'] : '';
@@ -143,8 +147,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new Exception('Loại giảm giá không hợp lệ.');
                 }
 
-                if ($gia_tri <= 0 || $don_toi_thieu < 0) {
-                    throw new Exception('Giá trị giảm hoặc đơn tối thiểu không hợp lệ.');
+                if ($gia_tri <= 0 || $don_toi_thieu < 0 || $giam_toi_da_input < 0 || $so_luong_ma < 0) {
+                    throw new Exception('Giá trị giảm, giảm tối đa, số lượng mã hoặc đơn tối thiểu không hợp lệ.');
                 }
 
                 if ($loai === 'phan_tram' && $gia_tri > 100) {
@@ -226,6 +230,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             loai_giam = ?,
                             gia_tri = ?,
                             don_hang_toi_thieu = ?,
+                            giam_toi_da = ?,
+                            so_luong_ma = ?,
+                            moi_khach_mot_lan = ?,
                             ngay_bat_dau = ?,
                             ngay_ket_thuc = ?,
                             trang_thai = ?
@@ -233,13 +240,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     );
 
                     $stmt->bind_param(
-                        "ssssddsssi",
+                        "ssssdddiisssi",
                         $ten,
                         $ma,
                         $mo_ta,
                         $loai,
                         $gia_tri,
                         $don_toi_thieu,
+                        $giam_toi_da,
+                        $so_luong_ma,
+                        $moi_khach_mot_lan,
                         $ngay_bat_dau_sql,
                         $ngay_ket_thuc_sql,
                         $trang_thai,
@@ -262,24 +272,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             loai_giam,
                             gia_tri,
                             don_hang_toi_thieu,
+                            giam_toi_da,
+                            so_luong_ma,
+                            moi_khach_mot_lan,
                             ngay_bat_dau,
                             ngay_ket_thuc,
                             trang_thai
                         )
                         VALUES (
                             ?, NULLIF(?, ''), NULLIF(?, ''),
-                            ?, ?, ?, ?, ?, ?
+                            ?, ?, ?, ?, ?, ?, ?, ?, ?
                         )"
                     );
 
                     $stmt->bind_param(
-                        "ssssddsss",
+                        "ssssdddiisss",
                         $ten,
                         $ma,
                         $mo_ta,
                         $loai,
                         $gia_tri,
                         $don_toi_thieu,
+                        $giam_toi_da,
+                        $so_luong_ma,
+                        $moi_khach_mot_lan,
                         $ngay_bat_dau_sql,
                         $ngay_ket_thuc_sql,
                         $trang_thai
@@ -476,6 +492,20 @@ foreach ($danh_sach as $item_promotion) {
                     <div class="col-md-4">
                         <label class="form-label">Đơn hàng tối thiểu (VNĐ)</label>
                         <input type="number" name="don_hang_toi_thieu" class="form-control" min="0" step="1000" required value="<?= e($khuyen_mai_sua['don_hang_toi_thieu'] ?? '0') ?>">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Giảm tối đa (VNĐ)</label>
+                        <input type="number" name="giam_toi_da" class="form-control" min="0" step="1000" value="<?= e($khuyen_mai_sua['giam_toi_da'] ?? '0') ?>" placeholder="0 = không giới hạn">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Tổng số lượt sử dụng</label>
+                        <input type="number" name="so_luong_ma" class="form-control" min="0" step="1" value="<?= e($khuyen_mai_sua['so_luong_ma'] ?? '0') ?>" placeholder="0 = không giới hạn">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="moi_khach_mot_lan" id="moi_khach_mot_lan" value="1" <?= !isset($khuyen_mai_sua['moi_khach_mot_lan']) || (int)$khuyen_mai_sua['moi_khach_mot_lan'] === 1 ? 'checked' : '' ?>>
+                            <label class="form-check-label" for="moi_khach_mot_lan">Mỗi khách chỉ được dùng một lần</label>
+                        </div>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Ngày bắt đầu</label>

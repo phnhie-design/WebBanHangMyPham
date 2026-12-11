@@ -17,6 +17,12 @@ if (!isset($_SESSION['csrf_admin_orders'])) {
     $_SESSION['csrf_admin_orders'] = bin2hex(random_bytes(32));
 }
 
+if (!isset($_SESSION['csrf_admin_returns'])) {
+    $_SESSION['csrf_admin_returns'] = bin2hex(random_bytes(32));
+}
+
+$tab_hien_tai = (isset($_GET['tab']) && $_GET['tab'] === 'returns') ? 'returns' : 'orders';
+
 
 // Bảo đảm các cột theo dõi thanh toán tồn tại trước khi sử dụng.
 $paymentColumns = [
@@ -89,6 +95,118 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
         $loai_thong_bao = 'success';
     } catch (Throwable $ex) {
         try { $conn->rollback(); } catch (Throwable $ignored) {}
+        $thong_bao = $ex->getMessage();
+        $loai_thong_bao = 'danger';
+    }
+
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_return') {
+
+    require_permission('orders', 'update_status');
+
+    $da_bat_dau_giao_dich_doi_tra = false;
+    try {
+        $token = isset($_POST['csrf_token']) && is_string($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
+        $rid = (int)($_POST['request_id'] ?? 0);
+        $next = isset($_POST['trang_thai_doi_tra']) && is_string($_POST['trang_thai_doi_tra']) ? $_POST['trang_thai_doi_tra'] : '';
+        $reply = isset($_POST['phan_hoi']) && is_string($_POST['phan_hoi']) ? trim($_POST['phan_hoi']) : '';
+
+        $labels_doi_tra = [
+            'cho_duyet' => 'Chờ duyệt',
+            'da_duyet' => 'Đã duyệt',
+            'cho_nhan_hang' => 'Chờ gửi hàng về',
+            'da_nhan_hang' => 'Đã nhận hàng',
+            'dang_xu_ly' => 'Đang xử lý',
+            'da_hoan_tien' => 'Đã hoàn tiền',
+            'da_doi_hang' => 'Đã đổi hàng',
+            'tu_choi' => 'Từ chối'
+        ];
+
+        if ($token === '' || !hash_equals($_SESSION['csrf_admin_returns'], $token)) {
+            throw new Exception('Phiên làm việc không hợp lệ. Vui lòng tải lại trang.');
+        }
+        if ($rid <= 0 || !isset($labels_doi_tra[$next])) {
+            throw new Exception('Thông tin cập nhật yêu cầu đổi trả không hợp lệ.');
+        }
+
+        $conn->begin_transaction();
+        $da_bat_dau_giao_dich_doi_tra = true;
+
+        $stmt = $conn->prepare("SELECT * FROM yeu_cau_doi_tra WHERE id = ? FOR UPDATE");
+        $stmt->bind_param('i', $rid);
+        $stmt->execute();
+        $req = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$req) {
+            throw new Exception('Không tìm thấy yêu cầu đổi trả.');
+        }
+
+        // Luồng trạng thái được giữ đúng theo module returns.php hiện tại.
+        $allowed_doi_tra = [
+            'cho_duyet' => ['da_duyet', 'tu_choi'],
+            'da_duyet' => ['cho_nhan_hang', 'da_nhan_hang', 'tu_choi'],
+            'cho_nhan_hang' => ['da_nhan_hang', 'tu_choi'],
+            'da_nhan_hang' => ['dang_xu_ly'],
+            'dang_xu_ly' => [$req['loai_yeu_cau'] === 'tra_hang' ? 'da_hoan_tien' : 'da_doi_hang']
+        ];
+
+        if (!in_array($next, $allowed_doi_tra[$req['trang_thai']] ?? [], true)) {
+            throw new Exception('Không thể chuyển từ trạng thái hiện tại sang trạng thái đã chọn.');
+        }
+        if ($next === 'da_hoan_tien' && $req['loai_yeu_cau'] !== 'tra_hang') {
+            throw new Exception('Yêu cầu đổi hàng không có bước hoàn tiền.');
+        }
+        if ($next === 'da_doi_hang' && $req['loai_yeu_cau'] !== 'doi_hang') {
+            throw new Exception('Yêu cầu trả hàng không có bước đổi hàng.');
+        }
+
+        $staff = (int)($_SESSION['nguoi_dung_id'] ?? 0);
+        $done = in_array($next, ['da_hoan_tien', 'da_doi_hang', 'tu_choi'], true) ? 1 : 0;
+
+        $stmt = $conn->prepare(
+            "UPDATE yeu_cau_doi_tra
+             SET trang_thai = ?, phan_hoi_nhan_vien = ?, nhan_vien_id = ?,
+                 ngay_hoan_tat = IF(?, NOW(), ngay_hoan_tat)
+             WHERE id = ?"
+        );
+        $stmt->bind_param('ssiii', $next, $reply, $staff, $done, $rid);
+        $stmt->execute();
+        $stmt->close();
+
+        $stmt = $conn->prepare(
+            "INSERT INTO lich_su_doi_tra (yeu_cau_id, nguoi_thuc_hien_id, trang_thai, ghi_chu)
+             VALUES (?, ?, ?, ?)"
+        );
+        $stmt->bind_param('iiss', $rid, $staff, $next, $reply);
+        $stmt->execute();
+        $stmt->close();
+
+        $title = 'Cập nhật yêu cầu đổi trả';
+        $body = 'Yêu cầu đổi/trả #' . $rid . ' của đơn hàng #' . (int)$req['don_hang_id']
+              . ' đã chuyển sang trạng thái: ' . $labels_doi_tra[$next]
+              . ($reply !== '' ? '. Phản hồi: ' . $reply : '');
+        $link = '../returns.php';
+        $uid = (int)$req['nguoi_dung_id'];
+
+        $stmt = $conn->prepare(
+            "INSERT INTO thong_bao (nguoi_dung_id, tieu_de, noi_dung, loai, lien_ket)
+             VALUES (?, ?, ?, 'doi_tra', ?)"
+        );
+        if ($stmt) {
+            $stmt->bind_param('isss', $uid, $title, $body, $link);
+            $stmt->execute();
+            $stmt->close();
+        }
+
+        $conn->commit();
+        $da_bat_dau_giao_dich_doi_tra = false;
+        $thong_bao = 'Đã cập nhật yêu cầu đổi trả #' . $rid . ' và gửi thông báo cho khách hàng.';
+        $loai_thong_bao = 'success';
+
+    } catch (Throwable $ex) {
+        if ($da_bat_dau_giao_dich_doi_tra) {
+            $conn->rollback();
+        }
         $thong_bao = $ex->getMessage();
         $loai_thong_bao = 'danger';
     }
@@ -447,6 +565,46 @@ $stmt->execute();
 $don_hangs = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
 $stmt->close();
+
+// DANH SÁCH YÊU CẦU ĐỔI TRẢ - dùng trực tiếp 3 bảng đã có trong database.
+$labels_doi_tra = [
+    'cho_duyet' => 'Chờ duyệt',
+    'da_duyet' => 'Đã duyệt',
+    'cho_nhan_hang' => 'Chờ gửi hàng về',
+    'da_nhan_hang' => 'Đã nhận hàng',
+    'dang_xu_ly' => 'Đang xử lý',
+    'da_hoan_tien' => 'Đã hoàn tiền',
+    'da_doi_hang' => 'Đã đổi hàng',
+    'tu_choi' => 'Từ chối'
+];
+
+$sqlDoiTra = "
+    SELECT y.*,
+           dh.ho_ten_nguoi_nhan,
+           dh.phuong_thuc_thanh_toan,
+           nd.ho_ten AS ten_khach,
+           (
+               SELECT GROUP_CONCAT(
+                   CONCAT(ct.ten_san_pham, ' × ', ct.so_luong)
+                   ORDER BY ct.id SEPARATOR '\\n'
+               )
+               FROM chi_tiet_doi_tra ct
+               WHERE ct.yeu_cau_id = y.id
+           ) AS danh_sach_san_pham
+    FROM yeu_cau_doi_tra y
+    INNER JOIN don_hang dh ON dh.id = y.don_hang_id
+    INNER JOIN nguoi_dung nd ON nd.id = y.nguoi_dung_id
+    ORDER BY y.ngay_tao DESC
+";
+$resultDoiTra = $conn->query($sqlDoiTra);
+$yeu_cau_doi_tra = $resultDoiTra ? $resultDoiTra->fetch_all(MYSQLI_ASSOC) : [];
+
+$dem_cho_duyet = 0;
+foreach ($yeu_cau_doi_tra as $yc) {
+    if (($yc['trang_thai'] ?? '') === 'cho_duyet') {
+        $dem_cho_duyet++;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -683,6 +841,23 @@ textarea.form-control { min-height: 100px; }
 .update-form .form-select { min-height:37px; font-size:12px; }
 .update-form .btn { width:100%; margin-top:7px; }
 .empty-state { padding:38px 15px !important; color:var(--muted); text-align:center; }
+.admin-tabs { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 22px; padding:7px; border:1px solid var(--line); border-radius:14px; background:#fff; box-shadow:0 5px 18px rgba(85,32,53,.035); }
+.admin-tab { display:inline-flex; align-items:center; gap:9px; padding:12px 18px; border-radius:10px; color:#765d68; text-decoration:none; font-size:14px; font-weight:700; }
+.admin-tab:hover { background:#fff5f8; color:var(--wine); }
+.admin-tab.active { background:var(--wine); color:#fff; box-shadow:0 5px 14px rgba(118,32,63,.18); }
+.return-status { display:inline-flex; padding:6px 10px; border-radius:20px; background:#f3edf7; color:#694c7d; font-size:11px; font-weight:700; white-space:nowrap; }
+.return-status.pending { background:#fff4df; color:#986516; }
+.return-status.done { background:#e8f6ed; color:#27834c; }
+.return-status.rejected { background:#f8e9ed; color:#a13d58; }
+.return-cell { min-width:170px; max-width:260px; white-space:normal; line-height:1.55; }
+.return-update { min-width:220px; }
+.return-update .form-select { min-height:38px; font-size:12px; }
+.return-update textarea { min-height:65px; font-size:12px; }
+.return-meta { color:var(--muted); font-size:12px; }
+.return-history { margin-top:8px; }
+.return-history summary { color:var(--wine); cursor:pointer; font-size:12px; font-weight:700; }
+.return-history-list { margin:8px 0 0; padding:10px 12px; border-radius:9px; background:#fff8fb; font-size:12px; }
+.return-history-list li { margin:4px 0; }
 </style>
 </head>
 <body>
@@ -706,7 +881,6 @@ textarea.form-control { min-height: 100px; }
    <a href="categories.php"><i class="bi bi-tags"></i><span>Quản lý danh mục</span></a>
    <?php endif; ?>
    <a href="orders.php" class="active"><i class="bi bi-receipt"></i><span>Quản lý đơn hàng</span></a>
-   <a href="returns.php"><i class="bi bi-arrow-repeat"></i><span>Quản lý đổi trả</span></a>
    <?php if (has_permission('inventory', 'view')): ?>
    <a href="inventory.php"><i class="bi bi-box-seam"></i><span>Quản lý kho hàng</span></a>
    <?php endif; ?>
@@ -729,6 +903,18 @@ textarea.form-control { min-height: 100px; }
    <?php if ($thong_bao !== ''): ?>
     <div class="alert alert-<?= e($loai_thong_bao) ?> mb-4"><i class="bi bi-<?= $loai_thong_bao === 'success' ? 'check-circle' : 'exclamation-circle' ?> me-2"></i><?= e($thong_bao) ?></div>
    <?php endif; ?>
+
+   <nav class="admin-tabs" aria-label="Phân hệ quản lý">
+    <a class="admin-tab <?= $tab_hien_tai === 'orders' ? 'active' : '' ?>" href="orders.php?tab=orders">
+     <i class="bi bi-receipt"></i> Tất cả đơn hàng
+    </a>
+    <a class="admin-tab <?= $tab_hien_tai === 'returns' ? 'active' : '' ?>" href="orders.php?tab=returns">
+     <i class="bi bi-arrow-repeat"></i> Yêu cầu đổi trả
+     <?php if ($dem_cho_duyet > 0): ?><span class="badge rounded-pill text-bg-warning"><?= $dem_cho_duyet ?></span><?php endif; ?>
+    </a>
+   </nav>
+
+   <?php if ($tab_hien_tai === 'orders'): ?>
    <section class="soft-card filter-card">
     <div class="section-title mb-3"><i class="bi bi-funnel me-2" style="color:var(--pink)"></i>Tìm kiếm và lọc đơn hàng</div>
     <form method="GET" class="row g-3 align-items-end">
@@ -802,6 +988,138 @@ textarea.form-control { min-height: 100px; }
      </tbody>
     </table></div>
    </section>
+   <?php else: ?>
+   <section class="table-card">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+     <div>
+      <h2 class="section-title"><i class="bi bi-arrow-repeat me-2" style="color:var(--pink)"></i>Danh sách yêu cầu đổi trả</h2>
+      <div class="section-subtitle">Tiếp nhận, duyệt và theo dõi tiến độ đổi hàng / trả hàng của khách.</div>
+     </div>
+     <span class="date-chip"><i class="bi bi-inbox me-2"></i><?= count($yeu_cau_doi_tra) ?> yêu cầu</span>
+    </div>
+
+    <div class="alert alert-light border small mb-3">
+     <i class="bi bi-info-circle me-2 text-primary"></i>
+     Chỉ chọn <strong>Đã hoàn tiền</strong> sau khi đã thực hiện hoàn tiền thực tế. Trang này không tự chuyển tiền và không tự cộng tồn kho.
+    </div>
+
+    <div class="table-wrap">
+     <table class="table align-middle">
+      <thead>
+       <tr>
+        <th>Yêu cầu</th>
+        <th>Khách hàng / Đơn</th>
+        <th>Sản phẩm</th>
+        <th>Loại / Lý do</th>
+        <th>Thông tin hoàn tiền</th>
+        <th>Trạng thái</th>
+        <th style="min-width:240px">Cập nhật xử lý</th>
+       </tr>
+      </thead>
+      <tbody>
+       <?php if (empty($yeu_cau_doi_tra)): ?>
+        <tr><td colspan="7" class="empty-state"><i class="bi bi-inbox fs-3 d-block mb-2"></i>Chưa có yêu cầu đổi trả nào.</td></tr>
+       <?php else: foreach ($yeu_cau_doi_tra as $yc): ?>
+        <?php
+         $trangThaiYeuCau = (string)$yc['trang_thai'];
+         $luaChonDoiTra = [
+             'cho_duyet' => ['da_duyet', 'tu_choi'],
+             'da_duyet' => ['cho_nhan_hang', 'da_nhan_hang', 'tu_choi'],
+             'cho_nhan_hang' => ['da_nhan_hang', 'tu_choi'],
+             'da_nhan_hang' => ['dang_xu_ly'],
+             'dang_xu_ly' => [$yc['loai_yeu_cau'] === 'tra_hang' ? 'da_hoan_tien' : 'da_doi_hang']
+         ];
+         $cacBuocTiepTheo = $luaChonDoiTra[$trangThaiYeuCau] ?? [];
+         $trangThaiKetThuc = in_array($trangThaiYeuCau, ['da_hoan_tien', 'da_doi_hang', 'tu_choi'], true);
+        ?>
+        <tr>
+         <td class="return-cell">
+          <div class="order-id">#<?= (int)$yc['id'] ?></div>
+          <div class="return-meta"><?= e($yc['ngay_tao']) ?></div>
+          <div class="small mt-2"><?= nl2br(e($yc['mo_ta'])) ?></div>
+         </td>
+         <td class="return-cell">
+          <strong><?= e($yc['ten_khach']) ?></strong>
+          <div class="return-meta">Đơn hàng #<?= (int)$yc['don_hang_id'] ?></div>
+          <div class="return-meta">Người nhận: <?= e($yc['ho_ten_nguoi_nhan']) ?></div>
+         </td>
+         <td class="return-cell">
+          <?= nl2br(e($yc['danh_sach_san_pham'] ?? 'Chưa có chi tiết sản phẩm')) ?>
+         </td>
+         <td class="return-cell">
+          <strong><?= ($yc['loai_yeu_cau'] ?? '') === 'doi_hang' ? 'Đổi hàng' : 'Trả hàng' ?></strong>
+          <div class="return-meta"><?= e($yc['ly_do']) ?></div>
+         </td>
+         <td class="return-cell">
+          <?php if (($yc['loai_yeu_cau'] ?? '') === 'tra_hang'): ?>
+           <div class="small"><?= e($yc['ngan_hang']) ?></div>
+           <div class="small"><?= e($yc['chu_tai_khoan']) ?></div>
+           <div class="small"><?= e($yc['so_tai_khoan']) ?></div>
+           <strong><?= number_format((float)$yc['so_tien_hoan'], 0, ',', '.') ?> đ</strong>
+           <div class="return-meta">Thanh toán: <?= e($yc['phuong_thuc_thanh_toan']) ?></div>
+          <?php else: ?>
+           <span class="text-muted">Không áp dụng</span>
+          <?php endif; ?>
+         </td>
+         <td class="return-cell">
+          <span class="return-status <?= $trangThaiYeuCau === 'cho_duyet' ? 'pending' : ($trangThaiYeuCau === 'tu_choi' ? 'rejected' : (in_array($trangThaiYeuCau, ['da_hoan_tien', 'da_doi_hang'], true) ? 'done' : '')) ?>">
+           <?= e($labels_doi_tra[$trangThaiYeuCau] ?? $trangThaiYeuCau) ?>
+          </span>
+          <?php if (!empty($yc['phan_hoi_nhan_vien'])): ?>
+           <div class="return-meta mt-2">Phản hồi: <?= nl2br(e($yc['phan_hoi_nhan_vien'])) ?></div>
+          <?php endif; ?>
+          <details class="return-history">
+           <summary><i class="bi bi-clock-history me-1"></i>Lịch sử xử lý</summary>
+           <ul class="return-history-list">
+            <?php
+             $stmtHistory = $conn->prepare("SELECT nguoi_thuc_hien_id, trang_thai, ghi_chu, ngay_tao FROM lich_su_doi_tra WHERE yeu_cau_id = ? ORDER BY ngay_tao DESC, id DESC");
+             $idYeuCauHistory = (int)$yc['id'];
+             $stmtHistory->bind_param('i', $idYeuCauHistory);
+             $stmtHistory->execute();
+             $lichSuYeuCau = $stmtHistory->get_result()->fetch_all(MYSQLI_ASSOC);
+             $stmtHistory->close();
+            ?>
+            <?php if (empty($lichSuYeuCau)): ?>
+             <li>Chưa có lịch sử xử lý.</li>
+            <?php else: foreach ($lichSuYeuCau as $ls): ?>
+             <li>
+              <strong><?= e($labels_doi_tra[$ls['trang_thai']] ?? $ls['trang_thai']) ?></strong>
+              <span class="return-meta"> · <?= e($ls['ngay_tao']) ?> · Nhân viên #<?= (int)$ls['nguoi_thuc_hien_id'] ?></span>
+              <?php if (!empty($ls['ghi_chu'])): ?><div><?= nl2br(e($ls['ghi_chu'])) ?></div><?php endif; ?>
+             </li>
+            <?php endforeach; endif; ?>
+           </ul>
+          </details>
+         </td>
+         <td>
+          <?php if (has_permission('orders', 'update_status') && !$trangThaiKetThuc && !empty($cacBuocTiepTheo)): ?>
+           <form method="POST" action="orders.php?tab=returns" class="return-update vstack gap-2">
+            <input type="hidden" name="action" value="update_return">
+            <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_admin_returns']) ?>">
+            <input type="hidden" name="request_id" value="<?= (int)$yc['id'] ?>">
+            <select name="trang_thai_doi_tra" class="form-select form-select-sm" required>
+             <?php foreach ($cacBuocTiepTheo as $opt): ?>
+              <option value="<?= e($opt) ?>"><?= e($labels_doi_tra[$opt] ?? $opt) ?></option>
+             <?php endforeach; ?>
+            </select>
+            <textarea name="phan_hoi" class="form-control form-control-sm" rows="2" placeholder="Phản hồi / ghi chú cho khách hàng..."></textarea>
+            <button type="submit" class="btn btn-lumi btn-sm" onclick="return confirm('Bạn xác nhận cập nhật trạng thái yêu cầu đổi trả này?')">
+             <i class="bi bi-check2-circle me-1"></i>Lưu cập nhật
+            </button>
+           </form>
+          <?php elseif (!has_permission('orders', 'update_status')): ?>
+           <span class="text-muted small"><i class="bi bi-eye me-1"></i>Chỉ xem</span>
+          <?php else: ?>
+           <span class="text-muted small"><i class="bi bi-lock me-1"></i>Yêu cầu đã kết thúc</span>
+          <?php endif; ?>
+         </td>
+        </tr>
+       <?php endforeach; endif; ?>
+      </tbody>
+     </table>
+    </div>
+   </section>
+   <?php endif; ?>
   </main>
  </div>
 </div>

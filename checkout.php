@@ -7,27 +7,75 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 require_once __DIR__ . '/includes/db.php';
 $conn->set_charset('utf8mb4');
 
-// Bảo đảm các cột theo dõi thanh toán tồn tại trước khi sử dụng.
-$paymentColumns = [
-    'payment_status' => "ALTER TABLE don_hang ADD COLUMN payment_status VARCHAR(30) NOT NULL DEFAULT 'cho_thanh_toan'",
-    'payment_confirmed_at' => "ALTER TABLE don_hang ADD COLUMN payment_confirmed_at DATETIME NULL DEFAULT NULL"
-];
-foreach ($paymentColumns as $columnName => $alterSql) {
-    $columnCheck = $conn->query("SHOW COLUMNS FROM don_hang LIKE '" . $conn->real_escape_string($columnName) . "'");
-    if ($columnCheck && $columnCheck->num_rows === 0) {
-        if (!$conn->query($alterSql)) {
-            throw new RuntimeException('Không thể khởi tạo cấu trúc thanh toán: ' . $conn->error);
-        }
-    }
-}
-
-
 function e($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
 }
 
 function money_vn($value) {
     return number_format((float)$value, 0, ',', '.') . '₫';
+}
+
+/**
+ * Kiểm tra và tính voucher ở phía máy chủ.
+ * $lock=true chỉ dùng trong giao dịch tạo đơn để khóa dòng khuyến mãi.
+ */
+function tinhVoucher(mysqli $conn, string $code, int $userId, float $subtotal, bool $lock = false): array {
+    $code = strtoupper(trim($code));
+    if ($code === '') return [null, 0.0, ''];
+
+    $sql = "SELECT id, ten_khuyen_mai, ma_khuyen_mai, loai_giam, gia_tri,
+                   don_hang_toi_thieu, ngay_bat_dau, ngay_ket_thuc, trang_thai,
+                   giam_toi_da, so_luong_ma, luot_da_dung, moi_khach_mot_lan
+            FROM khuyen_mai
+            WHERE ma_khuyen_mai = ?
+            LIMIT 1" . ($lock ? " FOR UPDATE" : "");
+    $st = $conn->prepare($sql);
+    $st->bind_param('s', $code);
+    $st->execute();
+    $voucher = $st->get_result()->fetch_assoc();
+    $st->close();
+
+    if (!$voucher) return [null, 0.0, 'Mã khuyến mãi không tồn tại.'];
+    if ($voucher['trang_thai'] !== 'hoat_dong') return [null, 0.0, 'Mã khuyến mãi hiện đã ngừng hoạt động.'];
+
+    $now = time();
+    if (strtotime($voucher['ngay_bat_dau']) > $now) return [null, 0.0, 'Mã khuyến mãi chưa đến thời gian áp dụng.'];
+    if (strtotime($voucher['ngay_ket_thuc']) < $now) return [null, 0.0, 'Mã khuyến mãi đã hết hạn.'];
+    if ($subtotal < (float)$voucher['don_hang_toi_thieu']) {
+        return [null, 0.0, 'Đơn hàng chưa đạt giá trị tối thiểu để sử dụng mã này.'];
+    }
+
+    $limit = (int)$voucher['so_luong_ma'];
+    if ($limit > 0 && (int)$voucher['luot_da_dung'] >= $limit) {
+        return [null, 0.0, 'Mã khuyến mãi đã hết lượt sử dụng.'];
+    }
+
+    if ((int)$voucher['moi_khach_mot_lan'] === 1) {
+        $st = $conn->prepare("SELECT id FROM lich_su_su_dung_voucher WHERE khuyen_mai_id = ? AND nguoi_dung_id = ? LIMIT 1");
+        $voucherId = (int)$voucher['id'];
+        $st->bind_param('ii', $voucherId, $userId);
+        $st->execute();
+        $used = $st->get_result()->num_rows > 0;
+        $st->close();
+        if ($used) return [null, 0.0, 'Bạn đã sử dụng mã khuyến mãi này trước đó.'];
+    }
+
+    $value = (float)$voucher['gia_tri'];
+    if ($voucher['loai_giam'] === 'phan_tram') {
+        $discount = $subtotal * $value / 100;
+    } elseif ($voucher['loai_giam'] === 'tien_mat') {
+        $discount = $value;
+    } else {
+        return [null, 0.0, 'Loại giảm giá của mã không hợp lệ.'];
+    }
+
+    if ($voucher['giam_toi_da'] !== null && (float)$voucher['giam_toi_da'] > 0) {
+        $discount = min($discount, (float)$voucher['giam_toi_da']);
+    }
+    $discount = round(min(max(0, $discount), $subtotal), 2);
+    if ($discount <= 0) return [null, 0.0, 'Mã khuyến mãi không tạo ra giá trị giảm hợp lệ.'];
+
+    return [$voucher, $discount, 'Áp dụng mã thành công.'];
 }
 
 if (empty($_SESSION['csrf_checkout'])) {
@@ -162,6 +210,64 @@ if (!$products) {
 
 $notice = '';
 $error = '';
+$voucherCode = isset($_SESSION['lumi_checkout_voucher_code']) && is_string($_SESSION['lumi_checkout_voucher_code'])
+    ? $_SESSION['lumi_checkout_voucher_code'] : '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? '') === 'place_order'
+    && isset($_POST['ma_voucher']) && is_string($_POST['ma_voucher'])) {
+    $voucherCode = strtoupper(trim($_POST['ma_voucher']));
+}
+$voucherPreview = null;
+$voucherDiscount = 0.0;
+$voucherMessage = '';
+
+// Lấy các voucher khách đã lưu tại trang khuyến mãi (danh sách lưu theo phiên đăng nhập).
+$savedVoucherList = [];
+$savedVoucherIds = array_values(array_filter(array_map('intval', array_keys(
+    is_array($_SESSION['lumi_vouchers_saved'] ?? null) ? $_SESSION['lumi_vouchers_saved'] : []
+)), fn($id) => $id > 0));
+if ($savedVoucherIds) {
+    $savedIdList = implode(',', $savedVoucherIds);
+    $savedResult = $conn->query("SELECT id, ten_khuyen_mai, ma_khuyen_mai FROM khuyen_mai WHERE id IN ($savedIdList) AND ma_khuyen_mai IS NOT NULL AND trang_thai = 'hoat_dong' AND ngay_bat_dau <= NOW() AND ngay_ket_thuc >= NOW() ORDER BY ngay_ket_thuc ASC");
+    if ($savedResult) {
+        while ($savedRow = $savedResult->fetch_assoc()) $savedVoucherList[] = $savedRow;
+    }
+}
+
+// Kiểm tra mã trước khi đặt hàng; việc tính tiền vẫn được kiểm tra lại trong giao dịch tạo đơn.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form_action'] ?? '') === 'check_voucher') {
+    $token = isset($_POST['csrf_token']) && is_string($_POST['csrf_token']) ? $_POST['csrf_token'] : '';
+    if (!hash_equals($_SESSION['csrf_checkout'], $token)) {
+        $error = 'Phiên làm việc hết hạn. Vui lòng tải lại trang.';
+    } else {
+        $inputCode = isset($_POST['ma_voucher']) && is_string($_POST['ma_voucher'])
+            ? strtoupper(trim($_POST['ma_voucher'])) : '';
+        if ($inputCode === '') {
+            unset($_SESSION['lumi_checkout_voucher_code']);
+            $voucherCode = '';
+            $notice = 'Đã bỏ mã khuyến mãi khỏi đơn hàng.';
+        } else {
+            [$checkedVoucher, $checkedDiscount, $checkedMessage] = tinhVoucher($conn, $inputCode, $userId, $total, false);
+            if ($checkedVoucher) {
+                $_SESSION['lumi_checkout_voucher_code'] = $inputCode;
+                $voucherCode = $inputCode;
+                $notice = $checkedMessage;
+            } else {
+                unset($_SESSION['lumi_checkout_voucher_code']);
+                $voucherCode = '';
+                $error = $checkedMessage;
+            }
+        }
+    }
+}
+
+if ($voucherCode !== '' && $userId > 0 && $total > 0) {
+    [$voucherPreview, $voucherDiscount, $voucherMessage] = tinhVoucher($conn, $voucherCode, $userId, $total, false);
+    if (!$voucherPreview) {
+        unset($_SESSION['lumi_checkout_voucher_code']);
+        $voucherCode = '';
+        $voucherDiscount = 0.0;
+    }
+}
 
 /* XỬ LÝ ĐẶT HÀNG */
 if (
@@ -231,6 +337,16 @@ if (
             try {
                 $conn->begin_transaction();
 
+                $voucherCode = isset($_POST['ma_voucher']) && is_string($_POST['ma_voucher'])
+                    ? strtoupper(trim($_POST['ma_voucher']))
+                    : (isset($_SESSION['lumi_checkout_voucher_code']) ? (string)$_SESSION['lumi_checkout_voucher_code'] : '');
+                [$voucher, $discount, $voucherMessage] = tinhVoucher(
+                    $conn, $voucherCode, $userId, $total, $voucherCode !== ''
+                );
+                if ($voucherCode !== '' && !$voucher) {
+                    throw new Exception($voucherMessage);
+                }
+
                 /* KIỂM TRA LẠI SỐ LƯỢNG KHO */
                 foreach ($products as $p) {
 
@@ -263,6 +379,8 @@ if (
                 }
 
                 /* TẠO ĐƠN HÀNG */
+                $orderTotal = max(0, $total - $discount);
+                $voucherCodeForOrder = $voucher ? (string)$voucher['ma_khuyen_mai'] : null;
                 $st = $conn->prepare("
                     INSERT INTO don_hang (
                         nguoi_dung_id,
@@ -274,23 +392,21 @@ if (
                         ma_khuyen_mai_ap_dung,
                         tien_giam,
                         trang_thai,
-                        kho_da_xu_ly,
-                        payment_status,
-                        payment_confirmed_at
+                        kho_da_xu_ly
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 'cho_xac_nhan', 0, ?, NULL)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'cho_xac_nhan', 0)
                 ");
 
-                $paymentStatus = 'cho_thanh_toan';
                 $st->bind_param(
-                    'isssdss',
+                    'isssdssd',
                     $userId,
                     $name,
                     $phone,
                     $address,
-                    $total,
+                    $orderTotal,
                     $payment,
-                    $paymentStatus
+                    $voucherCodeForOrder,
+                    $discount
                 );
 
                 $st->execute();
@@ -332,36 +448,30 @@ if (
                     $st->close();
                 }
 
-                // Tạo thông báo đơn hàng cho khách trong cùng giao dịch.
-                $tieuDeThongBao = 'Đặt hàng thành công';
-                $noiDungThongBao = 'LUMI BEAUTY đã tiếp nhận đơn hàng #' . $orderId .
-                    '. ' . ($payment === 'Chuyển khoản ngân hàng'
-                        ? 'Đơn hàng đang chờ cửa hàng kiểm tra thanh toán chuyển khoản.'
-                        : 'Bạn sẽ thanh toán khi nhận hàng (COD).');
-                $lienKetThongBao = 'my_orders.php';
-                $tb = $conn->prepare("INSERT INTO thong_bao (nguoi_dung_id, tieu_de, noi_dung, loai, lien_ket) VALUES (?, ?, ?, 'don_hang', ?)");
-                if ($tb) {
-                    $tb->bind_param('isss', $userId, $tieuDeThongBao, $noiDungThongBao, $lienKetThongBao);
-                    $tb->execute();
-                    $tb->close();
+                // Ghi nhận lượt dùng voucher và tăng bộ đếm trong cùng giao dịch tạo đơn.
+                if ($voucher) {
+                    $voucherId = (int)$voucher['id'];
+                    $usedCode = (string)$voucher['ma_khuyen_mai'];
+                    $st = $conn->prepare("INSERT INTO lich_su_su_dung_voucher (khuyen_mai_id, nguoi_dung_id, don_hang_id, ma_khuyen_mai, tien_giam) VALUES (?, ?, ?, ?, ?)");
+                    $st->bind_param('iiisd', $voucherId, $userId, $orderId, $usedCode, $discount);
+                    $st->execute();
+                    $st->close();
+
+                    $st = $conn->prepare("UPDATE khuyen_mai SET luot_da_dung = luot_da_dung + 1 WHERE id = ?");
+                    $st->bind_param('i', $voucherId);
+                    $st->execute();
+                    $st->close();
                 }
 
                 $conn->commit();
 
+                unset($_SESSION['lumi_checkout_voucher_code']);
                 $_SESSION['gio_hang'] = [];
 
                 $_SESSION['checkout_success'] =
                     'Đặt hàng thành công! Mã đơn hàng của bạn là #' .
                     $orderId .
-                    '. ' . ($payment === 'Chuyển khoản ngân hàng' ? 'Vui lòng chuyển khoản theo mã QR; cửa hàng sẽ xác nhận sau khi kiểm tra tiền vào.' : 'Đơn hàng đang chờ cửa hàng xác nhận.');
-
-                // Lưu thông tin hiển thị QR sau khi chuyển hướng.
-                $_SESSION['checkout_last_order'] = [
-                    'order_id' => $orderId,
-                    'payment' => $payment,
-                    'total' => $total,
-                    'status' => 'cho_xac_nhan_thanh_toan'
-                ];
+                    '. Đơn hàng đang chờ cửa hàng xác nhận.';
 
                 header('Location: checkout.php?success=' . $orderId);
                 exit;
@@ -487,9 +597,6 @@ if (
 /* THÔNG BÁO ĐẶT HÀNG */
 $successMsg = $_SESSION['checkout_success'] ?? '';
 unset($_SESSION['checkout_success']);
-$lastOrderInfo = $_SESSION['checkout_last_order'] ?? [];
-$showOrderQr = (int)($lastOrderInfo['order_id'] ?? 0) === $successOrderId
-    && ($lastOrderInfo['payment'] ?? '') === 'Chuyển khoản ngân hàng';
 
 /* LẤY ĐÁNH GIÁ CỦA SẢN PHẨM */
 $reviewsByProduct = [];
@@ -703,29 +810,6 @@ body {
     border-radius: 12px;
     padding: 15px;
 }
-.qr-payment-box {
-    border: 1px solid #f0dce5;
-    background: #fff8fb;
-    border-radius: 16px;
-    padding: 20px;
-    margin-top: 18px;
-}
-.qr-payment-image {
-    display: block;
-    width: min(100%, 330px);
-    height: auto;
-    margin: 12px auto;
-    border: 1px solid #eee;
-    border-radius: 12px;
-    background: #fff;
-}
-.qr-detail {
-    background: #fff;
-    border: 1px dashed #d99ab7;
-    border-radius: 10px;
-    padding: 11px 14px;
-    overflow-wrap: anywhere;
-}
 </style>
 </head>
 
@@ -771,60 +855,7 @@ body {
             <strong>#<?= (int)$_GET['success'] ?></strong>
         </p>
 
-        <?php if ($showOrderQr): ?>
-            <div class="qr-payment-box">
-                <div class="text-center">
-                    <span class="badge text-bg-warning">Chờ quản trị viên xác nhận thanh toán</span>
-                    <h5 class="heading mt-3">Quét mã QR để chuyển khoản</h5>
-                    <p class="muted small">Mở ứng dụng ngân hàng, quét mã QR bên dưới và kiểm tra kỹ thông tin trước khi chuyển.</p>
-                </div>
-
-                <img
-                    class="qr-payment-image"
-                    src="assets/images/qr_thanh_toan_lumi.png"
-                    alt="Mã QR nhận tiền LUMI BEAUTY"
-                    onerror="this.style.display='none';document.getElementById('qrMissingNotice').style.display='block';"
-                >
-                <div id="qrMissingNotice" class="alert alert-danger small" style="display:none">
-                    Chưa tìm thấy ảnh QR. Hãy đặt ảnh QR bạn đã gửi vào thư mục assets/images/ và đặt tên là qr_thanh_toan_lumi.png.
-                </div>
-
-                <div class="row g-2 mt-2">
-                    <div class="col-6">
-                        <div class="qr-detail h-100">
-                            <small class="muted d-block">Số tiền cần chuyển</small>
-                            <strong class="price fs-5"><?= money_vn($lastOrderInfo['total'] ?? 0) ?></strong>
-                        </div>
-                    </div>
-                    <div class="col-6">
-                        <div class="qr-detail h-100">
-                            <small class="muted d-block">Chủ tài khoản trên QR</small>
-                            <strong>NGUYEN THI YEN NHI</strong>
-                            <small class="muted d-block mt-1">Đối chiếu tên người nhận hiển thị trên ứng dụng ngân hàng trước khi chuyển.</small>
-                        </div>
-                    </div>
-                    <div class="col-12">
-                        <div class="qr-detail">
-                            <small class="muted d-block">Nội dung chuyển khoản</small>
-                            <strong id="qrTransferContent">LUMI<?= (int)$successOrderId ?></strong>
-                            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="navigator.clipboard.writeText('LUMI<?= (int)$successOrderId ?>').then(()=>this.innerText='Đã sao chép')">Sao chép</button>
-                        </div>
-                    </div>
-                </div>
-                <div class="alert alert-warning small mt-3 mb-0">
-                    Sau khi chuyển khoản, vui lòng giữ lại xác nhận giao dịch. Đơn hàng vẫn ở trạng thái chờ cho đến khi nhân viên kiểm tra tiền thực nhận và xác nhận thủ công. Chỉ khi quản trị viên xác nhận đã nhận đủ tiền, hệ thống mới thông báo thanh toán thành công. QR tĩnh có thể không tự điền số tiền và nội dung; vui lòng đối chiếu trước khi chuyển.
-                </div>
-            </div>
-        <?php else: ?>
-            <div class="alert alert-info mt-3">
-                <strong>Trạng thái:</strong> Đơn hàng đang chờ cửa hàng xác nhận.
-                <?php if (($lastOrderInfo['payment'] ?? '') === 'COD'): ?>
-                    Bạn thanh toán khi nhận hàng.
-                <?php endif; ?>
-            </div>
-        <?php endif; ?>
-
-        <p class="muted mt-3 mb-0">
+        <p class="muted mb-0">
             Sau khi đơn hàng được giao và chuyển sang trạng thái
             Hoàn thành, bạn có thể gửi đánh giá cho sản phẩm.
         </p>
@@ -846,12 +877,14 @@ body {
     <form method="POST" id="orderForm">
 
         <input type="hidden"
-               name="form_action"
-               value="place_order">
-
-        <input type="hidden"
                name="csrf_token"
                value="<?= e($_SESSION['csrf_checkout']) ?>">
+
+        <?php if ($error !== ''): ?>
+            <div class="alert alert-danger"><?= e($error) ?></div>
+        <?php elseif ($notice !== ''): ?>
+            <div class="alert alert-success"><?= e($notice) ?></div>
+        <?php endif; ?>
 
         <div class="row g-4">
 
@@ -864,6 +897,38 @@ body {
                         <i class="bi bi-bag-heart me-2"></i>
                         Sản phẩm của bạn
                     </h4>
+
+                    <div class="rounded-3 p-3 mb-3" style="background:#fff5f9;border:1px solid #f3d6e3;">
+                        <label for="ma_voucher" class="form-label fw-semibold mb-2">
+                            <i class="bi bi-ticket-perforated me-1"></i> Mã khuyến mãi
+                        </label>
+                        <div class="input-group">
+                            <input type="text" class="form-control text-uppercase" id="ma_voucher" name="ma_voucher"
+                                   maxlength="50" value="<?= e($voucherCode) ?>" placeholder="Nhập mã voucher">
+                            <button class="btn btn-outline-danger" type="submit" name="form_action" value="check_voucher" formnovalidate>
+                                Áp dụng
+                            </button>
+                        </div>
+                        <?php if ($savedVoucherList): ?>
+                            <div class="mt-2">
+                                <select class="form-select form-select-sm" id="savedVoucherSelect" onchange="document.getElementById('ma_voucher').value=this.value">
+                                    <option value="">Chọn voucher đã lưu</option>
+                                    <?php foreach ($savedVoucherList as $savedVoucher): ?>
+                                        <option value="<?= e($savedVoucher['ma_khuyen_mai']) ?>"><?= e($savedVoucher['ma_khuyen_mai']) ?> — <?= e($savedVoucher['ten_khuyen_mai']) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        <?php endif; ?>
+                        <div class="small mt-2 <?= $error ? 'text-danger' : 'text-success' ?>">
+                            <?php if ($voucherPreview): ?>
+                                Đã áp dụng <?= e($voucherPreview['ma_khuyen_mai']) ?> – tiết kiệm <?= money_vn($voucherDiscount) ?>.
+                            <?php elseif ($voucherCode !== ''): ?>
+                                <?= e($voucherMessage ?: 'Mã không còn đủ điều kiện áp dụng.') ?>
+                            <?php else: ?>
+                                Nhập mã và nhấn Áp dụng để kiểm tra ưu đãi.
+                            <?php endif; ?>
+                        </div>
+                    </div>
 
                     <?php foreach ($products as $p): ?>
 
@@ -911,20 +976,24 @@ body {
                         <strong><?= money_vn($total) ?></strong>
                     </div>
 
+                    <?php if ($voucherPreview && $voucherDiscount > 0): ?>
+                        <div class="d-flex justify-content-between mt-2 text-success">
+                            <span>Giảm giá voucher (<?= e($voucherPreview['ma_khuyen_mai']) ?>)</span>
+                            <strong>-<?= money_vn($voucherDiscount) ?></strong>
+                        </div>
+                    <?php endif; ?>
+
                     <div class="d-flex justify-content-between mt-2">
                         <span>Phí vận chuyển</span>
-                        <span class="muted">
-                            Cửa hàng xác nhận
-                        </span>
+                        <span class="muted">Cửa hàng xác nhận</span>
                     </div>
 
                     <hr>
 
                     <div class="d-flex justify-content-between align-items-center">
                         <strong>Tổng tiền</strong>
-
                         <span class="price fs-4">
-                            <?= money_vn($total) ?>
+                            <?= money_vn(max(0, $total - $voucherDiscount)) ?>
                         </span>
                     </div>
 
@@ -1029,11 +1098,12 @@ body {
                             <i class="bi bi-bank me-2"></i>
 
                             <strong>
-                                Thanh toán online
+                                Chuyển khoản ngân hàng
                             </strong>
 
                             <small class="d-block muted">
-                                Quét mã QR sau khi đặt hàng để chuyển khoản
+                                Cửa hàng sẽ hướng dẫn thông tin chuyển khoản
+                                sau khi xác nhận
                             </small>
                         </span>
 
@@ -1041,6 +1111,8 @@ body {
 
                     <button
                         type="submit"
+                        name="form_action"
+                        value="place_order"
                         class="btn btn-main w-100 mt-3"
                         <?= $userId <= 0 ? 'disabled' : '' ?>
                     >
